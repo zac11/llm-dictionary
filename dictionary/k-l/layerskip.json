@@ -1,0 +1,46 @@
+{
+  "term": "LayerSkip",
+  "letter": "L",
+  "category": "Training Technique",
+  "type": "concept",
+  "aka": [
+    "LayerSkip training"
+  ],
+  "definition": "LayerSkip is a training and inference technique that enables early exit in transformer models by training with layer dropout and self-speculative decoding, achieving faster inference without sacrificing accuracy.",
+  "details": "Developed by Meta AI, LayerSkip trains models with a combination of layer dropout and early exit loss, allowing the model to produce correct outputs even when later layers are skipped. At inference time, it uses a self-speculative decoding scheme where the model drafts tokens using early layers and verifies them with the full model, accelerating generation by up to 2.16x. The technique applies to various transformer architectures and tasks.",
+  "explainer": {
+    "lead": "LayerSkip trains transformers to produce correct outputs even when later layers are skipped, then exploits that at inference with early exit. It matters because it speeds generation without retraining a separate draft model.",
+    "tiers": {
+      "eli5": "The model learns to answer with only its first few layers, and those quick guesses are used as rough drafts that the full model checks.",
+      "practitioner": "Training combines layer dropout with an early exit loss; at inference, early layers draft tokens and the full model verifies them in a self-speculative decoding scheme. A pitfall is tuning the exit point so skipped layers do not degrade accuracy.",
+      "paperLevel": "Trained with layer dropout plus early exit loss; inference uses self-speculative decoding where early layers draft and the full model verifies. Generation is accelerated by up to 2.16x, and the method applies across transformer architectures and tasks."
+    },
+    "example": "During generation, the first few layers propose a draft token, and the full model accepts or corrects it, yielding up to 2.16x faster output.",
+    "usedIn": [
+      {
+        "name": "Meta AI LayerSkip",
+        "detail": "early exit training",
+        "url": ""
+      },
+      {
+        "name": "Speculative decoding",
+        "detail": "draft and verify",
+        "url": ""
+      }
+    ]
+  },
+  "citation": {
+    "title": "LayerSkip: Enabling Early Exit Inference and Self-Speculative Decoding",
+    "authors": [
+      "Mostafa Elhoushi",
+      "Axel Laborieux",
+      "Bohyung Han",
+      "et al."
+    ],
+    "year": 2024,
+    "venue": "arXiv",
+    "url": "https://arxiv.org/abs/2404.16710"
+  },
+  "slug": "layerskip",
+  "addedAt": "2026-12-14"
+}
