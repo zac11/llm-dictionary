@@ -180,9 +180,12 @@ test('metrics report: offline runner summarises every suite and passes', async (
   assert.deepEqual(Object.keys(report.totals.rejectedByReason), REJECTION_REASONS);
   assert.deepEqual(Object.keys(report.totals.duplicatesByType), DUPLICATE_REASONS);
   const markdown = toMarkdown(report);
-  for (const label of ['Terms proposed', 'Accepted', 'Duplicates flagged', 'duplicate-aka', 'Accuracy (accepted / proposed)']) {
+  for (const label of ['Terms proposed', 'Accepted', 'Duplicates flagged', 'duplicate-aka']) {
     assert.ok(markdown.includes(label), label);
   }
+  assert.ok(markdown.includes('| Acceptance rate (accepted / proposed) | 39.4% |'));
+  assert.ok(markdown.includes('| Decision accuracy vs. labels | 100% |'));
+  assert.ok(!markdown.includes('Accuracy (accepted / proposed)'));
   console.log(
     JSON.stringify({
       proposed: report.totals.proposed,

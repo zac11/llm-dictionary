@@ -6,16 +6,16 @@
   "aka": [
     "LayerSkip training"
   ],
-  "definition": "LayerSkip is a training and inference technique that enables early exit in transformer models by training with layer dropout and self-speculative decoding, achieving faster inference without sacrificing accuracy.",
-  "details": "Developed by Meta AI, LayerSkip trains models with a combination of layer dropout and early exit loss, allowing the model to produce correct outputs even when later layers are skipped. At inference time, it uses a self-speculative decoding scheme where the model drafts tokens using early layers and verifies them with the full model, accelerating generation by up to 2.16x. The technique applies to various transformer architectures and tasks.",
+  "definition": "LayerSkip is a technique for speeding up transformer inference. It trains the early layers to make useful predictions, then uses them to draft tokens that the full model verifies.",
+  "details": "LayerSkip uses layer dropout and an early-exit loss during training. At inference, the model can draft tokens with its early layers and check them with its remaining layers, a method called self-speculative decoding. In the paper’s Llama experiments, this sped up CNN/DailyMail summarization by up to 2.16× compared with standard autoregressive decoding.",
   "explainer": {
-    "lead": "LayerSkip trains transformers to produce correct outputs even when later layers are skipped, then exploits that at inference with early exit. It matters because it speeds generation without retraining a separate draft model.",
+    "lead": "LayerSkip teaches early transformer layers to make better predictions, then uses those layers to draft tokens. The full model checks the drafts, so there is no need for a separate draft model.",
     "tiers": {
       "eli5": "The model learns to answer with only its first few layers, and those quick guesses are used as rough drafts that the full model checks.",
-      "practitioner": "Training combines layer dropout with an early exit loss; at inference, early layers draft tokens and the full model verifies them in a self-speculative decoding scheme. A pitfall is tuning the exit point so skipped layers do not degrade accuracy.",
-      "paperLevel": "Trained with layer dropout plus early exit loss; inference uses self-speculative decoding where early layers draft and the full model verifies. Generation is accelerated by up to 2.16x, and the method applies across transformer architectures and tasks."
+      "practitioner": "Training combines layer dropout with an early-exit loss. At inference, the early layers draft tokens and the remaining layers verify or correct them. The choice of exit layer affects how many draft tokens are accepted and how much time decoding saves.",
+      "paperLevel": "LayerSkip trains with layer dropout and a shared output head to compute early-exit loss. Self-speculative decoding reuses computation between drafting and verification. The authors measured up to a 2.16× speedup on CNN/DailyMail summarization; the speedup varied by task."
     },
-    "example": "During generation, the first few layers propose a draft token, and the full model accepts or corrects it, yielding up to 2.16x faster output.",
+    "example": "When summarizing a CNN/DailyMail article, the early layers draft a few tokens and the full model checks them. In that benchmark, LayerSkip ran up to 2.16× as fast as standard autoregressive decoding.",
     "usedIn": [
       {
         "name": "Meta AI LayerSkip",
@@ -33,8 +33,8 @@
     "title": "LayerSkip: Enabling Early Exit Inference and Self-Speculative Decoding",
     "authors": [
       "Mostafa Elhoushi",
-      "Axel Laborieux",
-      "Bohyung Han",
+      "Akshat Shrivastava",
+      "Diana Liskovich",
       "et al."
     ],
     "year": 2024,
