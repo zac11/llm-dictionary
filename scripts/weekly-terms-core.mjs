@@ -408,7 +408,7 @@ export function metricsMarkdown(metrics, { title = 'Weekly agent eval', note = '
     ['Duplicates flagged', metrics.duplicatesFlagged],
     ...DUPLICATE_REASONS.map((reason) => [`… ${reason}`, metrics.duplicatesByType[reason]]),
     ...['malformed-json', 'schema-invalid', 'validation-warning'].map((reason) => [`Rejected: ${reason}`, metrics.rejectedByReason[reason]]),
-    ['Accuracy (accepted / proposed)', `${metrics.accuracy}%`],
+    ['Acceptance rate (accepted / proposed)', `${metrics.accuracy}%`],
   ];
   if (metrics.decisionAccuracy !== undefined) rows.push(['Decision accuracy vs. labels', `${metrics.decisionAccuracy}%`]);
   return [`### ${title}`, '', note || null, note ? '' : null, '| Metric | Value |', '|---|---|', ...rows.map(([label, value]) => `| ${label} | ${value} |`), '']
