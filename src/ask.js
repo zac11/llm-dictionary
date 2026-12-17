@@ -269,15 +269,19 @@ export function buildRetrievalContext(query, corpus, bySlug, { limit = 10 } = {}
 }
 
 export class AskChat {
-  constructor(root, { onOpenTerm } = {}) {
+  constructor(root, { onOpenTerm, getActiveTerm, onPinCard } = {}) {
     this.root = root;
     this.onOpenTerm = onOpenTerm;
+    this.getActiveTerm = getActiveTerm;
+    this.onPinCard = onPinCard;
     this.input = root.querySelector('#ask-input');
     this.form = root.querySelector('#ask-form');
     this.answer = root.querySelector('#ask-answer');
     this.status = root.querySelector('#ask-status');
+    this.contextBadge = root.querySelector('#ask-context-badge');
     this._data = null;
     this._busy = false;
+    this._renderer = null;
     // Bumped on every new ask so a slow in-flight answer can never render into
     // a question the visitor has already moved on from.
     this._generation = 0;
@@ -291,9 +295,50 @@ export class AskChat {
     });
   }
 
+  async _getRenderer() {
+    if (!this._renderer) {
+      const { A2UIRenderer } = await import('./a2ui-renderer.js');
+      this._renderer = new A2UIRenderer({
+        onNavigateToTerm: (slug) => this.onOpenTerm?.(slug),
+        onUserAction: (event) => this._handleUserAction(event),
+        onPinCard: (component) => this._handlePinCard(component),
+      });
+    }
+    return this._renderer;
+  }
+
+  _handleUserAction(event) {
+    const action = event?.userAction;
+    if (!action || action.action !== 'ask_followup') return;
+    const prompt = String(action.payload?.prompt || '').trim();
+    if (!prompt || this._busy) return;
+    this.input.value = prompt;
+    this._answer();
+  }
+
+  async _handlePinCard(component) {
+    if (typeof this.onPinCard !== 'function' || !component) return;
+    const renderer = await this._getRenderer();
+    const cloned = structuredClone ? structuredClone(component) : JSON.parse(JSON.stringify(component));
+    this.onPinCard(cloned, renderer);
+  }
+
+  _syncContextBadge() {
+    if (!this.contextBadge) return;
+    const active = this.getActiveTerm?.();
+    if (active && active.title) {
+      this.contextBadge.textContent = `Grounded on: ${active.title}${active.volume ? ` · ${active.volume}` : ''}`;
+      this.contextBadge.hidden = false;
+    } else {
+      this.contextBadge.textContent = '';
+      this.contextBadge.hidden = true;
+    }
+  }
+
   async open({ query } = {}) {
     this.root.classList.add('open');
     this.root.setAttribute('aria-hidden', 'false');
+    this._syncContextBadge();
     // A question-carrying open ("Ask about this") starts clean: the previous
     // answer is dropped so it never sits under a freshly prefilled query.
     const fresh = isFreshAsk(query);
@@ -314,6 +359,7 @@ export class AskChat {
   /** Clear any previous answer and cancel whatever was still being composed. */
   _resetAnswer() {
     this._generation += 1;
+    this._renderer?.deleteSurface('ask-sidebar');
     this.answer.replaceChildren();
     this._setBusy(false);
     if (this._data) this.status.textContent = ASK_PROMPT;
@@ -332,15 +378,17 @@ export class AskChat {
       return;
     }
     const { corpus, bySlug } = this._data;
+    const activeTerm = this.getActiveTerm?.() || null;
+    this._syncContextBadge();
 
     this._setBusy(true);
     const generation = (this._generation += 1);
     // Stage 1 — retrieve from the dictionary corpus (RAG) and show what was found.
     this.status.textContent = 'Searching the encyclopaedia…';
-    const context = this._buildContext(query, corpus, bySlug);
+    const context = this._buildContext(query, corpus, bySlug, activeTerm);
     this._renderLoading('Searching the encyclopaedia…', context);
     // Let the browser paint the retrieval stage before the network wait begins.
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await new Promise((resolve) => setTimeout(resolve, 250));
     if (generation !== this._generation) return; // superseded by a newer ask
 
     // Stage 2 — compose the answer, grounded strictly on those entries.
@@ -349,21 +397,24 @@ export class AskChat {
     if (context.length) {
       this._setLoadingText('Composing a grounded answer…');
       this.status.textContent = 'Composing a grounded answer…';
-      remote = await this._tryRemote(query, context);
+      remote = await this._tryRemote(query, context, activeTerm);
       if (generation !== this._generation) return; // superseded while composing
     }
+
+    const renderer = await this._getRenderer();
+    if (generation !== this._generation) return;
 
     if (remote) {
       this.status.textContent = remote.retrieval === 'typesafe'
         ? `Grounded answer with TypeSafe-ranked dictionary sources (${context.length} entries).`
         : `Grounded answer, based on ${context.length} dictionary ${context.length === 1 ? 'entry' : 'entries'}.`;
-      this._renderRemote(remote, query);
+      this._renderRemoteA2UI(renderer, remote, query, activeTerm);
     } else {
-      // No composer available: answer straight from the dictionary's own entries.
+      // No composer available: answer straight from the dictionary's own entries via A2UI cards.
       this.status.textContent = context.length
         ? `Grounded in ${context.length} dictionary ${context.length === 1 ? 'entry' : 'entries'}.`
         : ASK_PROMPT;
-      this._render(synthesize(query, corpus, bySlug), query);
+      this._renderLocalA2UI(renderer, synthesize(query, corpus, bySlug), query, bySlug);
     }
     this._setBusy(false);
   }
@@ -405,22 +456,38 @@ export class AskChat {
     if (!busy) this.answer.removeAttribute('aria-busy');
   }
 
-  _buildContext(query, corpus, bySlug) {
-    return buildRetrievalContext(query, corpus, bySlug);
+  _buildContext(query, corpus, bySlug, activeTerm = null) {
+    const entries = buildRetrievalContext(query, corpus, bySlug);
+    if (activeTerm?.slug && !entries.some((e) => e.slug === activeTerm.slug)) {
+      const activeEntry = bySlug.get(activeTerm.slug);
+      if (activeEntry) {
+        entries.unshift({
+          slug: activeEntry.slug,
+          term: activeEntry.term,
+          aliases: activeEntry.aliases,
+          category: activeEntry.category,
+          definition: activeEntry.definition,
+          details: activeEntry.details,
+          citation: activeEntry.citation,
+        });
+      }
+    }
+    return entries.slice(0, 10);
   }
 
-  async _tryRemote(query, context) {
+  async _tryRemote(query, context, activeTerm = null) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 24000);
     try {
       const response = await fetch('/api/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, context }),
+        body: JSON.stringify({ query, context, activeTerm }),
         signal: controller.signal,
       });
       if (!response.ok) return null;
       const data = await response.json();
+      if (Array.isArray(data?.a2ui) && data.a2ui.length) return data;
       return data?.mode === 'llm' && data.answer ? data : null;
     } catch {
       return null;
@@ -429,47 +496,200 @@ export class AskChat {
     }
   }
 
-  _renderRemote(result, query) {
-    const container = this.answer;
-    container.replaceChildren();
-    const answer = String(result.answer || '').replace(/\[([a-z0-9-]{1,120})\]/gi, '').trim();
-    const kicker = result.retrieval === 'typesafe'
-      ? 'Grounded answer · TypeSafe-ranked sources'
-      : 'Grounded answer';
-    container.append(el('p', 'ask-answer-kicker', kicker));
-    container.append(el('h3', 'ask-answer-title', query));
-    container.append(this._markdown(answer));
-    if (Array.isArray(result.sources) && result.sources.length) {
-      const row = el('div', 'ask-chip-row');
-      for (const source of result.sources) {
-        if (source?.slug && source?.term) row.append(this._chip(source.slug, source.term));
+  _renderRemoteA2UI(renderer, result, query, activeTerm) {
+    if (Array.isArray(result.a2ui) && result.a2ui.length) {
+      renderer.process(result.a2ui, { surfaceId: 'ask-sidebar', root: this.answer });
+      return;
+    }
+
+    const cleanAnswer = String(result.answer || '').replace(/\[([a-z0-9-]{1,120})\]/gi, '').trim();
+    const citations = Array.isArray(result.sources)
+      ? result.sources
+          .filter((s) => s?.slug && s?.term)
+          .map((s) => ({ label: s.term, slug: s.slug }))
+      : [];
+
+    const components = [
+      {
+        id: 'remote-def',
+        type: 'DefinitionCard',
+        props: {
+          title: query,
+          summary: cleanAnswer,
+          citations,
+        },
+      },
+    ];
+
+    if (citations.length > 1) {
+      components.push({
+        id: 'remote-followups',
+        type: 'FollowUpChips',
+        props: {
+          chips: [
+            {
+              label: `Compare ${citations[0].label} vs ${citations[1].label}`,
+              prompt: `Compare ${citations[0].label} and ${citations[1].label}`,
+            },
+            ...(activeTerm?.title
+              ? [{ label: `Relate to ${activeTerm.title}`, prompt: `How does ${query} relate to ${activeTerm.title}?` }]
+              : []),
+          ],
+        },
+      });
+    }
+
+    renderer.process(
+      [
+        { op: 'createSurface', surfaceId: 'ask-sidebar' },
+        { op: 'updateComponents', surfaceId: 'ask-sidebar', components },
+      ],
+      { surfaceId: 'ask-sidebar', root: this.answer }
+    );
+  }
+
+  _renderLocalA2UI(renderer, result, query, bySlug) {
+    const components = [];
+    const resolveRelated = (slugs, relation) =>
+      slugs
+        .map((s) => bySlug.get(s))
+        .filter(Boolean)
+        .map((e) => ({ label: e.term, slug: e.slug, relation }));
+
+    if (result.type === 'compare') {
+      const { a, b, shared, onlyA, onlyB } = result;
+      components.push({
+        id: 'cmp-table',
+        type: 'ComparisonTable',
+        props: {
+          title: `${a.term} vs ${b.term}`,
+          columns: ['Aspect', a.term, b.term],
+          rows: [
+            ['Category', a.category || '—', b.category || '—'],
+            ['Definition', a.definition || '—', b.definition || '—'],
+            [
+              'Key Focus',
+              (a.details || '').slice(0, 140) || '—',
+              (b.details || '').slice(0, 140) || '—',
+            ],
+          ],
+          pinnable: true,
+        },
+      });
+      const relatedNodes = [
+        ...resolveRelated(shared, 'shared'),
+        ...resolveRelated(onlyA.slice(0, 2), a.term),
+        ...resolveRelated(onlyB.slice(0, 2), b.term),
+      ];
+      if (relatedNodes.length) {
+        components.push({
+          id: 'cmp-graph',
+          type: 'MiniGraphCard',
+          props: {
+            title: 'Connected Concepts',
+            centerTerm: `${a.term} ↔ ${b.term}`,
+            related: relatedNodes,
+          },
+        });
       }
-      container.append(el('p', 'ask-answer-meta', 'Sources:'), row);
+      components.push({
+        id: 'cmp-followups',
+        type: 'FollowUpChips',
+        props: {
+          chips: [
+            { label: `Define ${a.term}`, prompt: `What is ${a.term}?` },
+            { label: `Define ${b.term}`, prompt: `What is ${b.term}?` },
+          ],
+        },
+      });
+    } else if (result.type === 'definition') {
+      const entry = result.entry;
+      const citations = [{ label: entry.term, slug: entry.slug }];
+      if (entry.citation?.url) {
+        citations.push({ label: entry.citation.title || 'Source paper', url: entry.citation.url });
+      }
+      const summaryText = [
+        entry.definition,
+        entry.details ? entry.details.slice(0, 360) : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      components.push({
+        id: 'local-def',
+        type: 'DefinitionCard',
+        props: {
+          title: entry.term,
+          summary: summaryText,
+          citations,
+        },
+      });
+      const relatedNodes = resolveRelated(result.related, 'related');
+      if (relatedNodes.length) {
+        components.push({
+          id: 'local-graph',
+          type: 'MiniGraphCard',
+          props: {
+            title: 'Related Concepts',
+            centerTerm: entry.term,
+            related: relatedNodes,
+          },
+        });
+        components.push({
+          id: 'local-followups',
+          type: 'FollowUpChips',
+          props: {
+            chips: relatedNodes.slice(0, 2).map((node) => ({
+              label: `Compare with ${node.label}`,
+              prompt: `Compare ${entry.term} and ${node.label}`,
+            })),
+          },
+        });
+      }
+    } else if (result.type === 'broad') {
+      const top = result.results[0]?.entry;
+      components.push({
+        id: 'broad-def',
+        type: 'DefinitionCard',
+        props: {
+          title: `Top matches for “${query}”`,
+          summary: top ? `${top.term}: ${top.definition}` : 'Select a matching dictionary term below.',
+          citations: result.results.map(({ entry }) => ({ label: entry.term, slug: entry.slug })),
+        },
+      });
+      if (result.results.length >= 2) {
+        const [r1, r2] = result.results;
+        components.push({
+          id: 'broad-followups',
+          type: 'FollowUpChips',
+          props: {
+            chips: [
+              {
+                label: `${r1.entry.term} vs ${r2.entry.term}`,
+                prompt: `Compare ${r1.entry.term} and ${r2.entry.term}`,
+              },
+            ],
+          },
+        });
+      }
+    } else {
+      components.push({
+        id: 'nomatch-def',
+        type: 'DefinitionCard',
+        props: {
+          title: 'Nothing matched',
+          summary: `No dictionary entries matched “${query}”. Try a canonical AI term or one of the suggestions below.`,
+          citations: result.suggestions.map((entry) => ({ label: entry.term, slug: entry.slug })),
+        },
+      });
     }
-  }
 
-  /** Tiny, safe markdown-lite renderer: paragraphs, bold, italic, inline code. */
-  _markdown(text) {
-    const frag = document.createDocumentFragment();
-    for (const raw of String(text || '').split(/\n{2,}/)) {
-      const block = raw.trim();
-      if (!block) continue;
-      const para = el('p', 'ask-answer-def');
-      para.innerHTML = this._inline(block);
-      frag.appendChild(para);
-    }
-    return frag;
-  }
-
-  _inline(text) {
-    return String(text)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\n/g, '<br>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>');
+    renderer.process(
+      [
+        { op: 'createSurface', surfaceId: 'ask-sidebar' },
+        { op: 'updateComponents', surfaceId: 'ask-sidebar', components },
+      ],
+      { surfaceId: 'ask-sidebar', root: this.answer }
+    );
   }
 
   _chip(slug, label) {
@@ -481,69 +701,5 @@ export class AskChat {
       this.onOpenTerm?.(slug);
     });
     return button;
-  }
-
-  _render(result, query) {
-    const container = this.answer;
-    container.replaceChildren();
-    if (result.type === 'compare') {
-      container.append(
-        el('p', 'ask-answer-kicker', 'Comparison'),
-        el('h3', 'ask-answer-title', `${result.a.term} vs ${result.b.term}`)
-      );
-      container.append(this._termBlock(result.a));
-      container.append(this._termBlock(result.b));
-      container.append(this._neighborBlock('Shared concepts', result.shared));
-      if (result.onlyA.length) container.append(this._neighborBlock(`Only in ${result.a.term}`, result.onlyA));
-      if (result.onlyB.length) container.append(this._neighborBlock(`Only in ${result.b.term}`, result.onlyB));
-    } else if (result.type === 'definition') {
-      const entry = result.entry;
-      container.append(
-        el('p', 'ask-answer-kicker', entry.category),
-        el('h3', 'ask-answer-title', entry.term)
-      );
-      if (entry.aliases.length) container.append(el('p', 'ask-answer-meta', `Also known as: ${entry.aliases.join(', ')}`));
-      container.append(el('p', 'ask-answer-def', entry.definition));
-      container.append(el('p', 'ask-answer-details', entry.details.slice(0, 500)));
-      const link = sourceLink(entry);
-      if (link) container.append(link);
-      if (result.related.length) container.append(this._neighborBlock('Related concepts', result.related));
-    } else if (result.type === 'broad') {
-      container.append(el('p', 'ask-answer-kicker', 'Top matches'), el('h3', 'ask-answer-title', 'Terms that match'));
-      for (const { entry } of result.results) {
-        const row = el('div', 'ask-broad-row');
-        row.append(this._chip(entry.slug, entry.term), el('p', 'ask-broad-def', entry.definition.slice(0, 220)));
-        container.append(row);
-      }
-    } else {
-      container.append(el('h3', 'ask-answer-title', 'Nothing matched'), el('p', 'ask-answer-meta', `No terms matched “${query}”.`));
-      if (result.suggestions.length) {
-        container.append(el('p', 'ask-answer-meta', 'Try one of these:'));
-        const row = el('div', 'ask-chip-row');
-        for (const entry of result.suggestions) row.append(this._chip(entry.slug, entry.term));
-        container.append(row);
-      }
-    }
-  }
-
-  _termBlock(entry) {
-    const block = el('section', 'ask-compare-term');
-    block.append(el('h4', 'ask-compare-name', entry.term));
-    block.append(el('p', 'ask-answer-def', entry.definition));
-    const link = sourceLink(entry);
-    if (link) block.append(link);
-    return block;
-  }
-
-  _neighborBlock(title, slugs) {
-    const block = el('section', 'ask-neighbors');
-    block.append(el('h4', 'ask-neighbors-title', title));
-    const row = el('div', 'ask-chip-row');
-    for (const slug of slugs) {
-      const entry = this._data.bySlug.get(slug);
-      if (entry) row.append(this._chip(slug, entry.term));
-    }
-    block.append(row);
-    return block;
   }
 }

@@ -480,9 +480,31 @@ async function openAsk({ query } = {}) {
     const { AskChat } = await import('./ask.js');
     askChat = new AskChat(askView, {
       onOpenTerm: async (slug) => {
-        closeAsk();
         if (state.view === 'map') await closeMap({ updateHistory: false });
         openTermRitual(slug);
+      },
+      getActiveTerm: () => ui.getActiveTerm(),
+      onPinCard: (component, renderer) => {
+        if (!ui.isSpreadOpen() || !ui.getActiveTerm()) {
+          showToast('Open any term in the book first to pin this card to its right page.');
+          return;
+        }
+        const ok = ui.pinRightCard(
+          (mount) => {
+            renderer.process(
+              [
+                { op: 'createSurface', surfaceId: 'reading-desk-right' },
+                { op: 'updateComponents', surfaceId: 'reading-desk-right', components: [component] },
+              ],
+              { surfaceId: 'reading-desk-right', root: mount }
+            );
+          },
+          {
+            title: component?.props?.title ? `Pinned · ${component.props.title}` : 'Pinned from Ask AI',
+            onUnpin: () => renderer.deleteSurface('reading-desk-right'),
+          }
+        );
+        if (ok) showToast('Pinned to the right page of the open book.');
       },
     });
   }

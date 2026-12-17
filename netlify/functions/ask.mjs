@@ -187,7 +187,11 @@ export default async function handler(request) {
     'Do not invent facts, citations, or URLs. Answer in 120 to 220 words, in plain language.',
   ].join(' ');
 
-  const user = `ENTRIES:\n${context}\n\nQUESTION: ${query}`;
+  const activeTerm = body.activeTerm && typeof body.activeTerm === 'object' ? body.activeTerm : null;
+  const activeHint = activeTerm?.title
+    ? `\nCURRENTLY OPEN TERM: ${String(activeTerm.title).trim().slice(0, 120)}`
+    : '';
+  const user = `ENTRIES:\n${context}${activeHint}\n\nQUESTION: ${query}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);

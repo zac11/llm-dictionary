@@ -4376,3 +4376,234 @@ body[data-shelf-mode="grid"] .hint {
     flex: 1 1 100%;
   }
 }
+
+
+/* ==========================================================================
+   Phase 3: Docked Ask AI Companion Sidebar & Vanilla JS A2UI Catalog Cards
+   ========================================================================== */
+.ask-view {
+  pointer-events: none;
+}
+
+.ask-view.open {
+  pointer-events: auto;
+}
+
+.ask-backdrop {
+  background: rgba(7, 6, 9, 0.34);
+  backdrop-filter: blur(2px);
+}
+
+.ask-card {
+  left: auto;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  transform: translateX(100%);
+  width: min(440px, 94vw);
+  max-height: none;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 18px 0 0 18px;
+  border-right: 0;
+  border-color: rgba(159, 124, 255, 0.28);
+  background: rgba(15, 11, 23, 0.92);
+  backdrop-filter: blur(18px);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ask-view.open .ask-card {
+  transform: translateX(0);
+}
+
+.ask-context-badge {
+  display: inline-flex;
+  align-items: center;
+  margin: 8px 0 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 180, 92, 0.35);
+  background: rgba(230, 180, 92, 0.12);
+  color: var(--gold-2, #f9e2b3);
+  font: 600 11px var(--sans);
+}
+
+.ask-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* A2UI v1.0 Native DOM Cards */
+.a2ui-card {
+  padding: 14px 15px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+}
+
+.a2ui-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.a2ui-card-title {
+  margin: 0;
+  font: 600 15.5px var(--serif);
+  color: var(--ink);
+}
+
+.a2ui-definition-summary {
+  margin: 8px 0 0;
+  font: 400 13.5px/1.6 var(--sans);
+  color: rgba(247, 241, 229, 0.9);
+  white-space: pre-wrap;
+}
+
+.a2ui-citation-row,
+.a2ui-minigraph-nodes,
+.a2ui-followup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.a2ui-citation-pill,
+.a2ui-minigraph-node,
+.a2ui-followup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 180, 92, 0.32);
+  background: rgba(230, 180, 92, 0.1);
+  color: var(--gold-2, #f9e2b3);
+  font: 600 11.5px var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.a2ui-citation-pill:hover,
+.a2ui-minigraph-node:hover,
+.a2ui-followup-chip:hover {
+  background: rgba(230, 180, 92, 0.22);
+  border-color: var(--gold);
+}
+
+.a2ui-followup-chip {
+  border-color: rgba(159, 124, 255, 0.36);
+  background: rgba(159, 124, 255, 0.12);
+  color: #dcd0ff;
+}
+
+.a2ui-followup-chip:hover {
+  background: rgba(159, 124, 255, 0.24);
+  border-color: #b79bff;
+}
+
+.a2ui-minigraph-center {
+  margin: 4px 0 0;
+  font: 600 11.5px var(--sans);
+  color: var(--ink-dim);
+}
+
+.a2ui-node-rel {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font: 500 10px var(--sans);
+  color: var(--ink-dim);
+}
+
+.a2ui-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.a2ui-pin-btn,
+.a2ui-copy-btn {
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(159, 124, 255, 0.35);
+  background: rgba(159, 124, 255, 0.14);
+  color: #e4dbff;
+  font: 600 11px var(--sans);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.a2ui-pin-btn:hover,
+.a2ui-copy-btn:hover {
+  background: rgba(159, 124, 255, 0.26);
+  border-color: #c2abff;
+}
+
+.a2ui-table-wrap {
+  overflow-x: auto;
+}
+
+.a2ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 12px/1.45 var(--sans);
+}
+
+.a2ui-table th,
+.a2ui-table td {
+  padding: 7px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.a2ui-table th {
+  font-weight: 700;
+  color: var(--gold-2, #f9e2b3);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.a2ui-code-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.a2ui-code-lang {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink-dim);
+  font: 600 10px var(--sans);
+  text-transform: uppercase;
+}
+
+.a2ui-code-pre {
+  margin: 0;
+  padding: 11px 12px;
+  border-radius: 9px;
+  background: rgba(6, 4, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-x: auto;
+  font: 400 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #efe9ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-card,
+  .book-spread,
+  .spread-book {
+    transition: none !important;
+  }
+}
