@@ -182,61 +182,125 @@ export function makeCoverTexture({ label, letters, count, c1, c2, roman }) {
 }
 
 /** Narrow spine design seen while the volume stands on the shelf. */
-export function makeSpineTexture({ label, letters, count, c1, c2, roman }) {
-  const W = 224;
-  const H = 800;
+export function makeSpineTexture({ label, letters, count, c1, c2, roman, finish = 'leather' }) {
+  const W = 256;
+  const H = 860;
   const { c, ctx } = makeCanvas(W, H);
 
-  const base = new THREE.Color(c1).lerp(new THREE.Color(c2), 0.5).multiplyScalar(0.5);
-  const light = base.clone().lerp(new THREE.Color('#ffffff'), 0.18);
-  const deep = base.clone().multiplyScalar(0.5);
+  const base = new THREE.Color(c1).lerp(new THREE.Color(c2), 0.5).multiplyScalar(0.46);
+  const light = base.clone().lerp(new THREE.Color('#ffffff'), finish === 'leather' ? 0.2 : 0.14);
+  const deep = base.clone().multiplyScalar(0.44);
 
+  // Curved spine shading (cylindrical highlight down the centre, deep bevel at edges)
   const grad = ctx.createLinearGradient(0, 0, W, 0);
   grad.addColorStop(0, cssColor(deep.getStyle()));
-  grad.addColorStop(0.5, cssColor(light.getStyle()));
+  grad.addColorStop(0.14, cssColor(base.getStyle()));
+  grad.addColorStop(0.46, cssColor(light.getStyle()));
+  grad.addColorStop(0.84, cssColor(base.getStyle()));
   grad.addColorStop(1, cssColor(deep.getStyle()));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // gold bands top & bottom
-  ctx.fillStyle = 'rgba(245,210,138,0.9)';
-  ctx.fillRect(14, 40, W - 28, 5);
-  ctx.fillRect(14, 62, W - 28, 2);
-  ctx.fillRect(14, H - 66, W - 28, 5);
-  ctx.fillRect(14, H - 44, W - 28, 2);
+  // Procedural surface grain: pebbled leather vs woven bookcloth linen
+  if (finish === 'linen') {
+    ctx.fillStyle = 'rgba(255,248,235,0.045)';
+    for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    for (let x = 0; x < W; x += 4) ctx.fillRect(x, 0, 1, H);
+    // diagonal subtle weave crosshatch
+    ctx.fillStyle = 'rgba(255,244,225,0.03)';
+    for (let y = 2; y < H; y += 8) ctx.fillRect(0, y, W, 1);
+  } else {
+    // subtle leather pebble micro-grain + vertical patina sheen
+    let seed = (label.charCodeAt(0) * 131 + (letters[1]?.charCodeAt(0) || 65) * 17) >>> 0;
+    const next = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 1400; i++) {
+      const gx = next() * W;
+      const gy = next() * H;
+      const r = 0.7 + next() * 1.4;
+      ctx.fillStyle = next() > 0.5 ? 'rgba(255,242,218,0.045)' : 'rgba(0,0,0,0.065)';
+      ctx.fillRect(gx, gy, r, r);
+    }
+    const sheen = ctx.createLinearGradient(0, 0, W, 0);
+    sheen.addColorStop(0, 'rgba(0,0,0,0.12)');
+    sheen.addColorStop(0.35, 'rgba(255,235,200,0.07)');
+    sheen.addColorStop(0.55, 'rgba(255,235,200,0.02)');
+    sheen.addColorStop(1, 'rgba(0,0,0,0.16)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Raised bookbinder's hub bands (subtle shadow below, highlight above)
+  const drawHub = (y) => {
+    const hubGrad = ctx.createLinearGradient(0, y - 6, 0, y + 10);
+    hubGrad.addColorStop(0, 'rgba(0,0,0,0.22)');
+    hubGrad.addColorStop(0.35, 'rgba(255,238,204,0.16)');
+    hubGrad.addColorStop(0.65, 'rgba(0,0,0,0.08)');
+    hubGrad.addColorStop(1, 'rgba(0,0,0,0.34)');
+    ctx.fillStyle = hubGrad;
+    ctx.fillRect(0, y - 6, W, 16);
+  };
+  drawHub(94);
+  drawHub(H - 178);
+
+  // Metallic gold-foil bands top & bottom
+  const foilGrad = ctx.createLinearGradient(16, 0, W - 16, 0);
+  foilGrad.addColorStop(0, '#b58434');
+  foilGrad.addColorStop(0.32, '#f5d48e');
+  foilGrad.addColorStop(0.55, '#fff0c4');
+  foilGrad.addColorStop(0.82, '#e2b25a');
+  foilGrad.addColorStop(1, '#a9772b');
+
+  const drawFoilRule = (y, h) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(16, y + 2, W - 32, h);
+    ctx.fillStyle = foilGrad;
+    ctx.fillRect(16, y, W - 32, h);
+  };
+  drawFoilRule(42, 6);
+  drawFoilRule(58, 2);
+  drawFoilRule(H - 68, 6);
+  drawFoilRule(H - 50, 2);
+
+  // Recessed label plate behind the embossed range letters
+  ctx.fillStyle = 'rgba(12,8,6,0.24)';
+  ctx.fillRect(24, 126, W - 48, 304);
+  ctx.strokeStyle = 'rgba(245,212,142,0.55)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(24, 126, W - 48, 304);
 
   ctx.textAlign = 'center';
 
-  // big range letters stacked: A – B
-  ctx.fillStyle = '#f9ecd6';
-  ctx.shadowColor = 'rgba(0,0,0,0.4)';
-  ctx.shadowBlur = 10;
-  ctx.font = '600 120px Georgia, serif';
-  ctx.fillText(label[0], W / 2, 210);
-  ctx.font = '600 60px Georgia, serif';
-  ctx.fillStyle = 'rgba(245,210,138,0.9)';
-  ctx.fillText('–', W / 2, 268);
-  ctx.font = '600 120px Georgia, serif';
-  ctx.fillStyle = '#f9ecd6';
-  ctx.fillText(letters[1], W / 2, 388);
-  ctx.shadowBlur = 0;
+  // Big gold-foil embossed range letters stacked: A – B
+  const drawEmbossed = (text, y, font, fill = foilGrad) => {
+    ctx.font = font;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillText(text, W / 2, y + 3);
+    ctx.fillStyle = fill;
+    ctx.fillText(text, W / 2, y);
+  };
+  drawEmbossed(label[0], 238, '700 124px Georgia, serif');
+  drawEmbossed('–', 298, '600 58px Georgia, serif');
+  drawEmbossed(letters[1], 406, '700 124px Georgia, serif');
 
-  // title, rotated like a real spine (sized so the longer wordmark clears
-  // the big range letters above and the roman/term count below)
+  // Vertical title along the spine
   ctx.save();
-  ctx.translate(W / 2, H * 0.66);
+  ctx.translate(W / 2, H * 0.65);
   ctx.rotate(Math.PI / 2);
-  ctx.font = '600 22px Georgia, serif';
-  ctx.fillStyle = 'rgba(249,236,214,0.85)';
+  ctx.font = '600 23px Georgia, serif';
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillText('TheAIDictionary', 0, 14);
+  ctx.fillStyle = 'rgba(250,236,208,0.88)';
   ctx.fillText('TheAIDictionary', 0, 12);
   ctx.restore();
 
-  ctx.font = '600 30px Georgia, serif';
-  ctx.fillStyle = 'rgba(245,210,138,0.85)';
-  ctx.fillText(roman, W / 2, H - 120);
+  drawEmbossed(roman, H - 122, '600 32px Georgia, serif');
 
   ctx.font = 'italic 500 24px Georgia, serif';
-  ctx.fillStyle = 'rgba(249,236,214,0.6)';
+  ctx.fillStyle = 'rgba(249,236,214,0.68)';
   ctx.fillText(`${count} ${count === 1 ? 'term' : 'terms'}`, W / 2, H - 86);
 
   const tex = new THREE.CanvasTexture(c);

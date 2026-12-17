@@ -153,3 +153,24 @@ export function termEmbedSnippet(term, { origin = '', date = null } = {}) {
     '</blockquote>',
   ].join('\n');
 }
+
+export const VIEW_MODES = ['3d', 'list', 'grid'];
+export const VIEW_MODE_KEY = 'theaidictionary:view-mode:v1';
+
+/**
+ * Default shelf presentation: 3D on capable desktop screens, List on narrow
+ * mobile viewports, when WebGL is unavailable, or when reduced motion is active.
+ */
+export function defaultViewMode({ width = 1280, webglAvailable = true, reducedMotion = false } = {}) {
+  if (!webglAvailable) return 'list';
+  if (reducedMotion) return 'list';
+  if (Number.isFinite(width) && width > 0 && width < 860) return 'list';
+  return '3d';
+}
+
+export function normalizeViewMode(mode, { webglAvailable = true } = {}) {
+  if (!VIEW_MODES.includes(mode)) return webglAvailable ? '3d' : 'list';
+  if (mode === '3d' && !webglAvailable) return 'list';
+  return mode;
+}
+

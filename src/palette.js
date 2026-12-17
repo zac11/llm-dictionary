@@ -81,3 +81,19 @@ export const CATEGORY_COLORS = {
 export function categoryColor(category = 'General') {
   return CATEGORY_COLORS[category] || CATEGORY_COLORS.General;
 }
+
+/**
+ * Tactile binding finish for each dictionary volume — alternates rich calfskin
+ * leather and woven bookcloth linen so neighbouring spines read distinctly.
+ */
+export function volumeFinish(index = 0) {
+  const kind = index % 2 === 0 ? 'leather' : 'linen';
+  return {
+    kind,
+    roughness: kind === 'leather' ? 0.56 : 0.78,
+    metalness: kind === 'leather' ? 0.14 : 0.05,
+    foil: '#f3d08a',
+    foilHighlight: '#fff0c8',
+  };
+}
+

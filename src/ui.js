@@ -217,7 +217,14 @@ export class UI {
           }
         }
       }
-      if (e.key === '/' && document.activeElement !== this._search) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        this._search.focus();
+        this._search.select();
+        return;
+      }
+      const tag = document.activeElement?.tagName;
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
         e.preventDefault();
         this._search.focus();
       }

@@ -1,12 +1,11 @@
 // Library — the 3D reading room: bookshelf wall, filler books, reading desk,
 // lighting, dust, camera choreography and the pull-out / put-back ritual.
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { letterColor } from './palette.js';
-import { TweenRunner, easeInOutCubic, easeOutCubic, lerp } from './anim.js';
+import { letterColor, volumeFinish } from './palette.js';
+import { TweenRunner, easeInOutCubic, easeOutCubic, lerp, springStep } from './anim.js';
 import { makeSpineTexture, fillerSpineTexture, creamTexture, woodTexture, softShadowTexture, makeCanvas } from './textures.js';
 import { AnimatedBook, W as BOOK_W, SLIDE } from './book3d.js';
-import { currentSceneEnvironment, selectSceneProfile } from './scene-quality.js';
+import { currentSceneEnvironment, parallaxOffset, selectSceneProfile } from './scene-quality.js';
 import { nextVolumeCardState } from './volume-card.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'];
@@ -27,8 +26,9 @@ const SHELF_X_MAX = 13.1;
 const DESK_TOP = 1.32;
 const LECTERN_TILT = -0.35;
 
-const OVERVIEW_POSE = { pos: [0, 3.8, 13.4], target: [0, 3.2, -4.8] };
+const OVERVIEW_POSE = { pos: [0, 3.65, 13.0], target: [0, 3.45, -4.8] };
 const READING_POSE = { pos: [0, 3.05, 7.7], target: [0, 2.3, 2.6] };
+const HOVER_PEEK_DISTANCE = BOOK_W * 0.19; // ~19% forward slide on hover
 
 const FILLER_COLORS = [
   '#6b3f2e', '#2e4a3a', '#3a3f6b', '#6b5a2e', '#5a2e4a',
@@ -69,12 +69,12 @@ export class Library {
     this._renderer.setPixelRatio(Math.min(this._environment.devicePixelRatio, this.quality.maxPixelRatio));
     this._renderer.setSize(container.clientWidth, container.clientHeight);
     this._renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this._renderer.toneMappingExposure = 1.12;
+    this._renderer.toneMappingExposure = 1.15;
     container.appendChild(this._renderer.domElement);
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#120c08');
-    this.scene.fog = new THREE.Fog('#120c08', 17, 46);
+    this.scene.fog = new THREE.Fog('#120c08', 18, 48);
 
     this._buildLights();
     this._buildRoom();
@@ -91,21 +91,15 @@ export class Library {
       0.1,
       200
     );
-    this._camera.position.set(0, 4.8, 18.5);
+    const initialPose = this._poseFor(OVERVIEW_POSE);
+    this._camBasePos = new THREE.Vector3(...initialPose.pos);
+    this._camTarget = new THREE.Vector3(...initialPose.target);
+    this._camera.position.set(0, 4.35, initialPose.pos[2] + 3.2);
+    this._camera.lookAt(this._camTarget);
 
-    this.controls = new OrbitControls(this._camera, this._renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
-    this.controls.enablePan = false;
-    this.controls.target.set(0, 3.4, -4.8);
-    this.controls.minDistance = 4;
-    this.controls.maxDistance = 19;
-    this.controls.minPolarAngle = 0.85;
-    this.controls.maxPolarAngle = 1.62;
-    this.controls.minAzimuthAngle = -0.55;
-    this.controls.maxAzimuthAngle = 0.55;
-    this.controls.addEventListener('start', () => (this._userDrag = true));
-    this.controls.addEventListener('end', () => setTimeout(() => (this._userDrag = false), 400));
+    // Subtle damped cursor parallax (replaces free drag-to-orbit)
+    this._parallaxTarget = { yaw: 0, pitch: 0 };
+    this._parallax = { yaw: 0, pitch: 0 };
 
     this._raycaster = new THREE.Raycaster();
     this._pointer = new THREE.Vector2();
@@ -121,30 +115,42 @@ export class Library {
     this._bindEvents();
     this._animate();
 
-    // cinematic intro dolly
-    this.controls.enabled = false;
-    this._introRunning = true;
-    this._intro = this.anim
-      .delay(0.25)
-      .then(() => this._camTo(OVERVIEW_POSE, 1.9))
-      .then(() => (this._introRunning = false));
+    // Gentle architectural settle-in (skipped when reduced motion is preferred)
+    if (this._reducedMotion) {
+      this._camera.position.copy(this._camBasePos);
+      this._camera.lookAt(this._camTarget);
+      this._introRunning = false;
+      this._intro = Promise.resolve();
+    } else {
+      this._introRunning = true;
+      this._intro = this.anim
+        .delay(0.15)
+        .then(() => this._camTo(OVERVIEW_POSE, 1.1))
+        .then(() => (this._introRunning = false));
+    }
   }
 
   // ---------------- construction ----------------
   _buildLights() {
-    this.scene.add(new THREE.HemisphereLight('#fff0d8', '#302016', 0.85));
+    this.scene.add(new THREE.HemisphereLight('#fff2dc', '#2d1d14', 0.92));
 
-    const key = new THREE.SpotLight('#ffdda8', 220, 50, 0.62, 0.55, 1.4);
-    key.position.set(5, 10.5, 6.5);
-    key.target.position.set(0, 3.2, -5);
+    const key = new THREE.SpotLight('#ffe0b0', 240, 52, 0.64, 0.58, 1.35);
+    key.position.set(4.5, 11.2, 7.2);
+    key.target.position.set(0, 3.3, -5);
     this.scene.add(key, key.target);
 
-    const rim = new THREE.DirectionalLight('#9f7cff', 0.62);
-    rim.position.set(-9, 7, -2);
+    // Studio rim light from upper-left to catch embossed gold foil & spine edges
+    const rim = new THREE.DirectionalLight('#b79bff', 0.72);
+    rim.position.set(-10, 8.5, -1.5);
     this.scene.add(rim);
 
-    const fill = new THREE.DirectionalLight('#ffd6a6', 0.42);
-    fill.position.set(0, 4, 12);
+    // Warm architectural counter-rim from upper-right
+    const warmRim = new THREE.DirectionalLight('#ffcf91', 0.45);
+    warmRim.position.set(11, 7.5, 2.5);
+    this.scene.add(warmRim);
+
+    const fill = new THREE.DirectionalLight('#ffd9ad', 0.46);
+    fill.position.set(0, 4.2, 13);
     this.scene.add(fill);
 
     // wall sconces
@@ -156,7 +162,7 @@ export class Library {
       );
       bulb.position.set(x, 4.7, -4.15);
       this.scene.add(bulb);
-      const pt = new THREE.PointLight('#ffb46a', 17, 13, 1.8);
+      const pt = new THREE.PointLight('#ffb46a', 18, 14, 1.75);
       pt.position.copy(bulb.position).z += 0.3;
       this.scene.add(pt);
       this._sconces.push(pt);
@@ -218,6 +224,28 @@ export class Library {
     add(0.28, 6.9, 1.95, -13.5, 3.45, boardZ); // sides
     add(0.28, 6.9, 1.95, 13.5, 3.45, boardZ);
     add(27, 6.9, 0.12, 0, 3.45, -6.33, woodDark); // back panel
+
+    // Subtle baked contact shadows under the walnut plinth and shelf overhangs
+    const shadowTex = softShadowTexture();
+    const plinthShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(29.5, 3.4),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.62, depthWrite: false })
+    );
+    plinthShadow.rotation.x = -Math.PI / 2;
+    plinthShadow.position.set(0, 0.015, SHELF_FRONT + 0.35);
+    group.add(plinthShadow);
+
+    const shelfAoMat = new THREE.MeshBasicMaterial({
+      color: '#080503',
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    for (const y of [ROW_TOP - 0.2, 6.74]) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(26.8, 0.28), shelfAoMat);
+      strip.position.set(0, y, SHELF_FRONT - 0.02);
+      group.add(strip);
+    }
 
     this._buildFillers();
   }
@@ -343,6 +371,7 @@ export class Library {
     this.items = [];
     const group = new THREE.Group();
     this.scene.add(group);
+    const peekShadowTex = softShadowTexture();
 
     this.volumes.forEach((vol, i) => {
       const slot = this._slots[i];
@@ -352,17 +381,19 @@ export class Library {
       const c2 = letterColor(vol.letters[1]);
       const label = vol.label.replace(/\s/g, '');
       const roman = ROMAN[i];
+      const finish = volumeFinish(i);
 
       const spineMat = new THREE.MeshStandardMaterial({
-        map: makeSpineTexture({ label, letters: vol.letters, count: vol.count, c1, c2, roman }),
-        roughness: 0.62,
-        metalness: 0.12,
+        map: makeSpineTexture({ label, letters: vol.letters, count: vol.count, c1, c2, roman, finish: finish.kind }),
+        roughness: finish.roughness,
+        metalness: finish.metalness,
         emissive: new THREE.Color(c1),
         emissiveIntensity: 0,
       });
       const leather = new THREE.MeshStandardMaterial({
         color: new THREE.Color(c1).lerp(new THREE.Color(c2), 0.5).multiplyScalar(0.32),
-        roughness: 0.68,
+        roughness: finish.roughness + 0.08,
+        metalness: finish.metalness * 0.5,
       });
       const pages = new THREE.MeshStandardMaterial({ map: creamTexture(), roughness: 0.9 });
 
@@ -374,8 +405,18 @@ export class Library {
       mesh.position.y = h / 2;
       mesh.userData = { folder: vol.folder };
 
+      // Soft shadow cast onto adjacent spines when the volume slides forward
+      const peekShadowMat = new THREE.MeshBasicMaterial({
+        map: peekShadowTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const peekShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.55, h * 1.04), peekShadowMat);
+      peekShadow.position.set(0.08, h / 2, BOOK_W / 2 - 0.14);
+
       const book = new THREE.Group();
-      book.add(mesh);
+      book.add(peekShadow, mesh);
       book.position.set(slot.x, slot.shelfTop, SLOT_Z - 0.9); // starts recessed, slides in on load
       group.add(book);
 
@@ -390,11 +431,13 @@ export class Library {
         group: book,
         mesh,
         spineMat,
+        peekShadowMat,
         book3d,
         h,
         slot,
         hoverK: 0,
-        enterDelay: 0.35 + i * 0.06,
+        hoverV: 0,
+        enterDelay: 0.25 + i * 0.045,
       });
     });
   }
@@ -511,12 +554,10 @@ export class Library {
   // ---------------- events ----------------
   _bindEvents() {
     const el = this._renderer.domElement;
-    el.style.cursor = 'grab';
+    el.style.cursor = 'default';
     el.addEventListener('pointermove', this._onMove);
     el.addEventListener('pointerleave', this._onLeave);
-    el.addEventListener('pointerdown', this._onPointerDown);
-    el.addEventListener('wheel', this._onSceneEngage, { passive: true });
-    window.addEventListener('pointerup', this._onPointerUp);
+    el.addEventListener('pointerdown', this._onSceneEngage);
     el.addEventListener('click', this._onClick);
 
     this._ro = new ResizeObserver(() => this._resize());
@@ -553,19 +594,16 @@ export class Library {
     if (this._introRunning) this.anim.finishAll();
   };
 
-  _onPointerDown = () => {
-    this._onSceneEngage();
-    this._renderer.domElement.style.cursor = 'grabbing';
-    this._downed = true;
-  };
-
-  _onPointerUp = () => {
-    if (!this._downed) return;
-    this._downed = false;
-    this._renderer.domElement.style.cursor = this._hover ? 'pointer' : 'grab';
-  };
-
   _onMove = (e) => {
+    const rect = this._renderer.domElement.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this._parallaxTarget = parallaxOffset(
+        { x: nx, y: ny },
+        { reducedMotion: this._reducedMotion, coarsePointer: this._environment.coarsePointer }
+      );
+    }
     if (this._pulled || this.anim.busy) {
       if (this._hover) this._setHover(null);
       return;
@@ -573,11 +611,14 @@ export class Library {
     const folder = this._pick(e);
     if (folder !== this._hover) {
       this._setHover(folder);
-      this._renderer.domElement.style.cursor = folder ? 'pointer' : this._downed ? 'grabbing' : 'grab';
+      this._renderer.domElement.style.cursor = folder ? 'pointer' : 'default';
     }
   };
 
-  _onLeave = () => this._setHover(null);
+  _onLeave = () => {
+    this._parallaxTarget = { yaw: 0, pitch: 0 };
+    this._setHover(null);
+  };
 
   _onClick = (e) => {
     // a click during an animation fast-forwards it instead of picking
@@ -625,18 +666,16 @@ export class Library {
   _camTo(pose, dur) {
     const framed = this._poseFor(pose);
     const pos0 = this._camera.position.clone();
-    const tgt0 = this.controls.target.clone();
+    const tgt0 = this._camTarget.clone();
     const pos1 = new THREE.Vector3(...framed.pos);
     const tgt1 = new THREE.Vector3(...framed.target);
-    this.controls.enabled = false;
     return this.anim
       .add(dur, (k) => {
-        this._camera.position.lerpVectors(pos0, pos1, k);
-        this.controls.target.lerpVectors(tgt0, tgt1, k);
-      }, easeInOutCubic)
-      .then(() => {
-        this.controls.enabled = true;
-      });
+        this._camBasePos.lerpVectors(pos0, pos1, k);
+        this._camera.position.copy(this._camBasePos);
+        this._camTarget.lerpVectors(tgt0, tgt1, k);
+        this._camera.lookAt(this._camTarget);
+      }, easeInOutCubic);
   }
 
   _focusPose(item) {
@@ -774,8 +813,11 @@ export class Library {
     this._camera.updateProjectionMatrix();
     this._renderer.setSize(w, h);
 
-    // give the portrait pull-back enough room to zoom out again if needed
-    if (this.controls) this.controls.maxDistance = aspect < 1.25 ? 34 : 19;
+    if (!this._pulled && !this.anim.busy) {
+      const framed = this._poseFor(OVERVIEW_POSE);
+      this._camBasePos.set(...framed.pos);
+      this._camTarget.set(...framed.target);
+    }
   }
 
   /**
@@ -788,6 +830,9 @@ export class Library {
     this.quality = quality;
     this._environment = environment;
     this._reducedMotion = environment.reducedMotion;
+    if (this._reducedMotion || environment.coarsePointer) {
+      this._parallaxTarget = { yaw: 0, pitch: 0 };
+    }
 
     this._renderer.setPixelRatio(Math.min(environment.devicePixelRatio || 1, quality.maxPixelRatio));
 
@@ -796,8 +841,6 @@ export class Library {
       this._dust.pts.material.opacity =
         quality.name === 'high' ? 0.38 : quality.name === 'balanced' ? 0.28 : 0.16;
     }
-
-    if (this.controls) this.controls.maxDistance = environment.width < 1100 ? 34 : 19;
   }
 
   /** Constrain volume hover/selection to a screen rect (mobile header); null restores. */
@@ -807,14 +850,16 @@ export class Library {
 
   /**
    * Live reduced-motion toggle. Turning it on finishes active tweens, disables
-   * idle sway, and skips the intro; turning it off restores eligible motion
-   * without replaying the intro.
+   * idle sway & parallax, and skips the intro; turning it off restores eligible
+   * motion without replaying the intro.
    */
   setReducedMotion(reduced) {
     this._reducedMotion = Boolean(reduced);
     this._environment.reducedMotion = this._reducedMotion;
     if (this._reducedMotion) {
       this.quality = { ...this.quality, idleMotion: false };
+      this._parallaxTarget = { yaw: 0, pitch: 0 };
+      this._parallax = { yaw: 0, pitch: 0 };
       this.anim.finishAll();
       this._introRunning = false;
     } else {
@@ -837,25 +882,35 @@ export class Library {
 
     for (const it of this.items) {
       // entrance: volumes slide into the shelf, staggered
-      const p = THREE.MathUtils.clamp((t - it.enterDelay) / 0.7, 0, 1);
+      const p = this._reducedMotion ? 1 : THREE.MathUtils.clamp((t - it.enterDelay) / 0.65, 0, 1);
       const ease = 1 - Math.pow(1 - p, 3);
 
-      // hover lean (books peek out of the shelf)
+      // damped spring hover-peek (volume slides forward ~19% and casts shadow)
       const hoverTarget = it.vol.folder === this._hover && !this._pulled ? 1 : 0;
-      it.hoverK += (hoverTarget - it.hoverK) * 0.16;
+      if (this._reducedMotion) {
+        it.hoverK = hoverTarget;
+        it.hoverV = 0;
+      } else {
+        const next = springStep(it.hoverK, it.hoverV, hoverTarget, dt, { stiffness: 185, damping: 21 });
+        it.hoverK = next.x;
+        it.hoverV = next.v;
+      }
 
       if (it.group.visible) {
         const pulled = this._pulled === it;
         if (!pulled) {
-          it.group.position.z = it.slot.z - 0.9 * (1 - ease) + it.hoverK * 0.24;
-          it.spineMat.emissiveIntensity = it.hoverK * 0.35;
+          it.group.position.z = it.slot.z - 0.9 * (1 - ease) + it.hoverK * HOVER_PEEK_DISTANCE;
+          it.spineMat.emissiveIntensity = Math.max(0, it.hoverK) * 0.34;
+          if (it.peekShadowMat) {
+            it.peekShadowMat.opacity = Math.max(0, Math.min(1, it.hoverK)) * 0.55;
+          }
         }
       }
     }
 
     // sconce flicker
     this._sconces.forEach((pt, i) => {
-      pt.intensity = 17 + Math.sin(t * 7 + i * 2.3) * 0.9 + Math.sin(t * 13 + i) * 0.5;
+      pt.intensity = 18 + Math.sin(t * 7 + i * 2.3) * 0.8 + Math.sin(t * 13 + i) * 0.4;
     });
 
     // gold ring pulse while a book is on the desk
@@ -864,7 +919,7 @@ export class Library {
     this._deskRing.rotation.z += dt * 0.25;
 
     // dust drift
-    if (this._dust) {
+    if (this._dust && !this._reducedMotion) {
       const pos = this._dust.geo.attributes.position;
       const arr = pos.array;
       for (let i = 0; i < arr.length / 3; i += 2) {
@@ -874,12 +929,29 @@ export class Library {
       pos.needsUpdate = true;
     }
 
-    // gentle idle sway until the user takes over
-    if (this.quality.idleMotion && !this._userDrag && !this._pulled && !this.anim.busy) {
-      this._camera.position.x += (Math.sin(t * 0.1) * 0.55 - this._camera.position.x) * 0.001;
+    // Locked front-stage camera with subtle damped cursor parallax (±3deg max)
+    if (!this.anim.busy) {
+      const targetYaw = this._pulled || this._reducedMotion ? 0 : this._parallaxTarget.yaw;
+      const targetPitch = this._pulled || this._reducedMotion ? 0 : this._parallaxTarget.pitch;
+      const damp = 1 - Math.exp(-7.5 * dt);
+      this._parallax.yaw += (targetYaw - this._parallax.yaw) * damp;
+      this._parallax.pitch += (targetPitch - this._parallax.pitch) * damp;
+
+      const offset = this._camBasePos.clone().sub(this._camTarget);
+      const radius = offset.length();
+      const baseYaw = Math.atan2(offset.x, offset.z);
+      const basePitch = Math.asin(THREE.MathUtils.clamp(offset.y / Math.max(radius, 0.001), -0.95, 0.95));
+      const yaw = baseYaw + this._parallax.yaw;
+      const pitch = THREE.MathUtils.clamp(basePitch + this._parallax.pitch, -0.45, 0.65);
+
+      this._camera.position.set(
+        this._camTarget.x + Math.sin(yaw) * Math.cos(pitch) * radius,
+        this._camTarget.y + Math.sin(pitch) * radius,
+        this._camTarget.z + Math.cos(yaw) * Math.cos(pitch) * radius
+      );
+      this._camera.lookAt(this._camTarget);
     }
 
-    this.controls.update();
     if (this._hover) this._emitHover();
     this._renderer.render(this.scene, this._camera);
   };
@@ -887,14 +959,11 @@ export class Library {
   pause() {
     this._active = false;
     this._emitHover();
-    this._controlsWereEnabled = this.controls.enabled;
-    this.controls.enabled = false;
     this._renderer.domElement.style.pointerEvents = 'none';
   }
 
   resume() {
     this._active = true;
-    this.controls.enabled = this._controlsWereEnabled ?? true;
     this._renderer.domElement.style.pointerEvents = '';
     this._clock.getDelta();
     this._emitHover();
@@ -908,10 +977,8 @@ export class Library {
     const el = this._renderer.domElement;
     el.removeEventListener('pointermove', this._onMove);
     el.removeEventListener('pointerleave', this._onLeave);
-    el.removeEventListener('pointerdown', this._onPointerDown);
-    el.removeEventListener('wheel', this._onSceneEngage);
+    el.removeEventListener('pointerdown', this._onSceneEngage);
     el.removeEventListener('click', this._onClick);
-    window.removeEventListener('pointerup', this._onPointerUp);
     this._renderer.dispose();
     if (el.parentNode) el.parentNode.removeChild(el);
   }

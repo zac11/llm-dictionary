@@ -7,13 +7,17 @@ import { VolumeCard, volumeCardData } from './volume-card.js';
 import { ArchiveNav, exploreActions } from './archive-nav.js';
 import { parseAppLocation } from './navigation.js';
 import { ArchiveHome } from './archive-home.js';
-import { discoveryTarget } from './archive-discovery.js';
+import { defaultViewMode, discoveryTarget, normalizeViewMode } from './archive-discovery.js';
+import { collections } from './collections.js';
+import { letterColor } from './palette.js';
 import { canCreateWebGL, createLibraryFacade, renderMode } from './render-capability.js';
 import { MotionPreference } from './motion-preference.js';
 
 const container = document.getElementById('scene-container');
-const state = { folder: null, busy: false, view: 'library', map: null };
-const volumeCard = new VolumeCard(document.getElementById('volume-card'));
+const state = { folder: null, busy: false, view: 'library', map: null, shelfMode: '3d' };
+const volumeCard = new VolumeCard(document.getElementById('volume-card'), {
+  onOpen: (folder) => openVolumeRitual(folder),
+});
 const volumesByFolder = new Map(volumes.map((volume) => [volume.folder, volume]));
 const motionPreference = new MotionPreference(window.matchMedia('(prefers-reduced-motion: reduce)'));
 let ui;
@@ -63,7 +67,8 @@ if (webglAvailable) {
   }
 }
 const library = createLibraryFacade(realLibrary);
-if (renderMode({ webglAvailable, constructionFailed }) === 'fallback') {
+const hasLive3D = renderMode({ webglAvailable, constructionFailed }) === 'webgl';
+if (!hasLive3D) {
   document.body.classList.add('library-fallback');
   container?.classList.add('library-fallback');
 }
@@ -89,7 +94,7 @@ ui = new UI({
   },
   onVolumeClose: () => {
     state.folder = null;
-    library.returnBook();
+    if (state.shelfMode === '3d') library.returnBook();
   },
   onAskTerm: (slug) => openAskForTerm(slug),
   onAskQuery: (query) => openAsk({ query }),
@@ -104,6 +109,203 @@ const archiveHome = new ArchiveHome(document.getElementById('archive-home'), {
   onOpenMap: () => openMap(),
   onOpenTerm: (slug) => openTermRitual(slug),
 });
+
+// ---------- Command bar: Mode pills, Collections dropdown, 3D | List | Grid ----------
+const modePills = [...document.querySelectorAll('#mode-pills .mode-pill')];
+function syncModePills() {
+  const askOpen = Boolean(document.getElementById('ask-view')?.classList.contains('open'));
+  const activeMode = askOpen ? 'ask' : state.view === 'map' ? 'map' : 'shelf';
+  for (const pill of modePills) {
+    const active = pill.dataset.mode === activeMode;
+    pill.classList.toggle('active', active);
+    pill.setAttribute('aria-pressed', String(active));
+  }
+}
+
+for (const pill of modePills) {
+  pill.addEventListener('click', async () => {
+    const mode = pill.dataset.mode;
+    if (mode === 'shelf') {
+      if (askView?.classList.contains('open')) closeAsk();
+      if (state.view === 'map') await closeMap();
+      if (ui.isSpreadOpen()) ui.closeSpread();
+    } else if (mode === 'map') {
+      if (askView?.classList.contains('open')) closeAsk();
+      if (state.view !== 'map') await openMap();
+    } else if (mode === 'ask') {
+      if (askView?.classList.contains('open')) closeAsk();
+      else openAsk();
+    }
+    syncModePills();
+  });
+}
+
+const collectionsToggle = document.getElementById('collections-toggle');
+const collectionsMenu = document.getElementById('collections-menu');
+if (collectionsToggle && collectionsMenu) {
+  const closeCollectionsMenu = () => {
+    collectionsMenu.hidden = true;
+    collectionsToggle.setAttribute('aria-expanded', 'false');
+  };
+  const renderCollectionsMenu = () => {
+    collectionsMenu.replaceChildren();
+    const heading = document.createElement('p');
+    heading.className = 'explore-menu-heading';
+    heading.textContent = 'Guided Collections';
+    collectionsMenu.appendChild(heading);
+
+    for (const col of collections) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'explore-menu-item';
+      btn.setAttribute('role', 'menuitem');
+      const body = document.createElement('span');
+      body.className = 'explore-menu-body';
+      const label = document.createElement('span');
+      label.className = 'explore-menu-label';
+      label.textContent = col.title;
+      const desc = document.createElement('span');
+      desc.className = 'explore-menu-desc';
+      desc.textContent = `${col.terms.length} terms · ${col.description}`;
+      body.append(label, desc);
+      btn.appendChild(body);
+      btn.addEventListener('click', () => {
+        closeCollectionsMenu();
+        openPage(() => ui.openCollection(col.id));
+      });
+      collectionsMenu.appendChild(btn);
+    }
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'explore-menu-item collections-all-item';
+    allBtn.setAttribute('role', 'menuitem');
+    const allLabel = document.createElement('span');
+    allLabel.className = 'explore-menu-label';
+    allLabel.textContent = 'Browse all learning paths →';
+    allBtn.appendChild(allLabel);
+    allBtn.addEventListener('click', () => {
+      closeCollectionsMenu();
+      openPage(() => ui.openCollections());
+    });
+    collectionsMenu.appendChild(allBtn);
+  };
+  renderCollectionsMenu();
+
+  collectionsToggle.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const opening = collectionsMenu.hidden;
+    collectionsMenu.hidden = !opening;
+    collectionsToggle.setAttribute('aria-expanded', String(opening));
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!collectionsMenu.hidden && !collectionsMenu.contains(event.target) && !collectionsToggle.contains(event.target)) {
+      closeCollectionsMenu();
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !collectionsMenu.hidden) closeCollectionsMenu();
+  });
+}
+
+// 3D | List | Grid view mode switcher
+const archiveIndexEl = document.getElementById('archive-index');
+const viewSwitchButtons = [...document.querySelectorAll('#view-switcher [data-view-mode]')];
+
+function renderArchiveIndex(mode) {
+  if (!archiveIndexEl) return;
+  archiveIndexEl.replaceChildren();
+  archiveIndexEl.dataset.layout = mode;
+
+  const header = document.createElement('div');
+  header.className = 'archive-index-head';
+  const title = document.createElement('h2');
+  title.textContent = mode === 'grid' ? 'Dictionary Volumes' : 'A–Z Index';
+  const sub = document.createElement('p');
+  sub.textContent = `${allTerms.length.toLocaleString()} AI terms across ${volumes.length} volumes — pick a volume or featured term.`;
+  header.append(title, sub);
+  archiveIndexEl.appendChild(header);
+
+  const list = document.createElement('div');
+  list.className = mode === 'grid' ? 'archive-index-grid' : 'archive-index-list';
+
+  for (const vol of volumes) {
+    const terms = rangeTerms(vol.folder);
+    const data = volumeCardData(vol, terms);
+    const card = document.createElement('article');
+    card.className = 'index-volume-card';
+    card.style.setProperty('--volume-accent', letterColor(vol.letters[0]));
+
+    const top = document.createElement('div');
+    top.className = 'index-volume-top';
+    const badge = document.createElement('span');
+    badge.className = 'index-volume-badge';
+    badge.textContent = vol.label;
+    const count = document.createElement('span');
+    count.className = 'index-volume-count';
+    count.textContent = `${data.count.toLocaleString()} terms`;
+    top.append(badge, count);
+
+    const samples = document.createElement('div');
+    samples.className = 'index-volume-samples';
+    for (const sampleTerm of terms.slice(0, mode === 'list' ? 6 : 4)) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'index-term-chip';
+      chip.textContent = sampleTerm.term;
+      chip.addEventListener('click', () => openTermRitual(sampleTerm.slug));
+      samples.appendChild(chip);
+    }
+
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'index-volume-open';
+    openBtn.textContent = 'Open Volume →';
+    openBtn.addEventListener('click', () => openVolumeRitual(vol.folder));
+
+    card.append(top, samples, openBtn);
+    list.appendChild(card);
+  }
+  archiveIndexEl.appendChild(list);
+}
+
+function setShelfMode(requested) {
+  const mode = normalizeViewMode(requested, { webglAvailable: hasLive3D });
+  state.shelfMode = mode;
+  document.body.dataset.shelfMode = mode;
+  for (const btn of viewSwitchButtons) {
+    const m = btn.dataset.viewMode;
+    const active = m === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+    if (m === '3d') btn.disabled = !hasLive3D;
+  }
+  if (archiveIndexEl) {
+    if (mode === '3d') {
+      archiveIndexEl.hidden = true;
+      if (state.view === 'library') library.resume();
+    } else {
+      renderArchiveIndex(mode);
+      archiveIndexEl.hidden = false;
+      volumeCard.hide();
+      library.pause();
+    }
+  }
+}
+
+for (const btn of viewSwitchButtons) {
+  btn.addEventListener('click', () => {
+    if (!btn.disabled) setShelfMode(btn.dataset.viewMode);
+  });
+}
+
+setShelfMode(
+  defaultViewMode({
+    width: window.innerWidth,
+    webglAvailable: hasLive3D,
+    reducedMotion: motionPreference.reduced,
+  })
+);
 
 // One observer fans live reduced-motion changes out to every consumer.
 motionPreference.subscribe((reduced) => {
@@ -133,7 +335,7 @@ if (topbarEl) {
 // Touch screens get gesture wording in the shelf hint.
 const hintEl = document.getElementById('hint');
 if (hintEl && window.matchMedia('(pointer: coarse)').matches) {
-  hintEl.lastChild.textContent = ' Tap a book to pull it off the shelf · Pinch to zoom';
+  hintEl.lastChild.textContent = ' Tap a volume to open it on the reading desk';
 }
 
 // Any direct use of search is a meaningful first interaction.
@@ -186,6 +388,7 @@ function setMapChrome(active) {
   label.textContent = active ? 'Return to Library' : 'Knowledge Map';
   const desc = viewToggle.querySelector('.explore-menu-desc');
   if (desc) desc.textContent = active ? 'Back to the 3D shelves' : 'See how every term connects';
+  syncModePills();
 }
 
 async function openMap(slug = null, { updateHistory = true } = {}) {
@@ -248,7 +451,7 @@ async function closeMap({ updateHistory = true } = {}) {
   graphView.setAttribute('aria-hidden', 'true');
   state.view = 'library';
   setMapChrome(false);
-  library.resume();
+  if (state.shelfMode === '3d') library.resume();
   if (updateHistory) history.pushState({}, '', '/');
 }
 
@@ -286,6 +489,7 @@ async function openAsk({ query } = {}) {
   if (!askView.classList.contains('open')) askReturnFocus = document.activeElement;
   askView.classList.add('open');
   askView.setAttribute('aria-hidden', 'false');
+  syncModePills();
   askChat.open({ query });
 }
 
@@ -308,6 +512,7 @@ function closeAsk() {
   askView.classList.remove('open');
   askView.setAttribute('aria-hidden', 'true');
   askChat?.close();
+  syncModePills();
   if (askReturnFocus?.isConnected && askReturnFocus !== document.body) askReturnFocus.focus();
   askReturnFocus = null;
 }
@@ -397,12 +602,14 @@ async function openVolumeRitual(folder, { letter } = {}) {
   try {
     if (state.folder) {
       ui.closeSpread({ silent: true });
-      await library.returnBook();
+      if (state.shelfMode === '3d') await library.returnBook();
     }
     state.folder = folder;
     ui.setActiveVolume(folder, letter);
-    await library.pullOutBook(folder);
-    if (state.folder !== folder) return; // interrupted meanwhile
+    if (state.shelfMode === '3d') {
+      await library.pullOutBook(folder);
+      if (state.folder !== folder) return; // interrupted meanwhile
+    }
     ui.openSpreadIndex(folder);
   } finally {
     state.busy = false;
@@ -429,12 +636,14 @@ async function openTermRitual(slug) {
     if (state.folder !== vol.folder) {
       if (state.folder) {
         ui.closeSpread({ silent: true });
-        await library.returnBook();
+        if (state.shelfMode === '3d') await library.returnBook();
       }
       state.folder = vol.folder;
       ui.setActiveVolume(vol.folder, term.letter);
-      await library.pullOutBook(vol.folder);
-      if (state.folder !== vol.folder) return;
+      if (state.shelfMode === '3d') {
+        await library.pullOutBook(vol.folder);
+        if (state.folder !== vol.folder) return;
+      }
     }
     ui.openEntry(slug, { from: 'ritual' });
   } finally {
