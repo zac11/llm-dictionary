@@ -83,17 +83,37 @@ export function categoryColor(category = 'General') {
 }
 
 /**
- * Tactile binding finish for each dictionary volume — alternates rich calfskin
- * leather and woven bookcloth linen so neighbouring spines read distinctly.
+ * Heritage editorial bookbinding palette matching the gallery bookshelf design:
+ * deep leather tones paired with warm oatmeal & ivory woven bookcloth linen.
  */
+export const VOLUME_BINDINGS = [
+  { color: '#274533', kind: 'leather', light: false }, // A–B Forest green
+  { color: '#9c5636', kind: 'leather', light: false }, // C–D Cognac terracotta
+  { color: '#333d5e', kind: 'leather', light: false }, // E–F Deep navy
+  { color: '#b58a43', kind: 'leather', light: false }, // G–H Warm ochre
+  { color: '#232726', kind: 'leather', light: false }, // I–J Charcoal ebony
+  { color: '#6e242b', kind: 'leather', light: false }, // K–L Oxblood burgundy
+  { color: '#6b4226', kind: 'leather', light: false }, // M–N Chestnut leather
+  { color: '#cbb99b', kind: 'linen',   light: true  }, // O–P Oatmeal linen
+  { color: '#244335', kind: 'leather', light: false }, // Q–R Hunter green
+  { color: '#e0d8c7', kind: 'linen',   light: true  }, // S–T Ivory bookcloth
+  { color: '#5c2623', kind: 'leather', light: false }, // U–V Deep mahogany
+  { color: '#523724', kind: 'leather', light: false }, // W–X Espresso leather
+  { color: '#2f3d50', kind: 'leather', light: false }, // Y–Z Slate indigo
+];
+
 export function volumeFinish(index = 0) {
-  const kind = index % 2 === 0 ? 'leather' : 'linen';
+  const binding = VOLUME_BINDINGS[index % VOLUME_BINDINGS.length];
+  const kind = binding.kind;
   return {
     kind,
-    roughness: kind === 'leather' ? 0.56 : 0.78,
-    metalness: kind === 'leather' ? 0.14 : 0.05,
-    foil: '#f3d08a',
-    foilHighlight: '#fff0c8',
+    color: binding.color,
+    light: binding.light,
+    roughness: kind === 'leather' ? 0.54 : 0.82,
+    metalness: kind === 'leather' ? 0.1 : 0.03,
+    foil: binding.light ? '#3d3020' : '#f1d28e',
+    foilHighlight: binding.light ? '#241b11' : '#fff0c8',
   };
 }
+
 

@@ -34,8 +34,9 @@ test('defaultViewMode and normalizeViewMode fall back to list on mobile, reduced
   assert.equal(normalizeViewMode('unknown', { webglAvailable: true }), '3d');
 });
 
-test('volumeFinish alternates leather and linen with distinct PBR roughness', () => {
+test('volumeFinish assigns heritage leather and linen finishes with distinct PBR roughness', () => {
   assert.equal(volumeFinish(0).kind, 'leather');
-  assert.equal(volumeFinish(1).kind, 'linen');
-  assert.ok(volumeFinish(1).roughness > volumeFinish(0).roughness);
+  assert.equal(volumeFinish(7).kind, 'linen');
+  assert.equal(volumeFinish(9).light, true);
+  assert.ok(volumeFinish(7).roughness > volumeFinish(0).roughness);
 });
