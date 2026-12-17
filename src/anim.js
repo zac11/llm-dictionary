@@ -11,6 +11,26 @@ export const easeOutBack = (k, s = 1.70158) =>
 
 export const lerp = (a, b, k) => a + (b - a) * k;
 
+/**
+ * One step of a damped spring (semi-implicit Euler, sub-stepped so large
+ * frame gaps stay stable). Returns the new `{ x, v }`. Used for the shelf's
+ * hover-peek so books ease out with a little weight instead of a linear lerp.
+ */
+export function springStep(x, v, target, dt, { stiffness = 170, damping = 20 } = {}) {
+  const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+  const h = dt / steps;
+  let pos = x;
+  let vel = v;
+  for (let i = 0; i < steps; i++) {
+    const accel = -stiffness * (pos - target) - damping * vel;
+    vel += accel * h;
+    pos += vel * h;
+  }
+  // settle exactly once the motion is imperceptible
+  if (Math.abs(pos - target) < 1e-4 && Math.abs(vel) < 1e-3) return { x: target, v: 0 };
+  return { x: pos, v: vel };
+}
+
 export class TweenRunner {
   constructor() {
     this._tweens = [];

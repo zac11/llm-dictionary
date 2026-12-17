@@ -2,7 +2,7 @@ import { allTerms, findTerm, volumeByLetter, rangeTerms, searchTerms, RANGES } f
 import { coverageStats } from './coverage.js';
 import { letterColor } from './palette.js';
 import { icon } from './icons.js';
-import { volumeRailItems } from './navigation.js';
+import { filterVolumeTerms, volumeRailItems } from './navigation.js';
 import {
   coverageLinks,
   entryActions,
@@ -163,6 +163,32 @@ export class UI {
 
     $('spread-close').addEventListener('click', () => this.closeSpread());
     $('spread-backdrop').addEventListener('click', () => this.closeSpread());
+    $('spread-crumb-shelf')?.addEventListener('click', () => this.closeSpread());
+    $('spread-crumb-volume')?.addEventListener('click', () => {
+      if (this._mode === 'entry' && this._folder) this.backToContents();
+    });
+    const volFilter = $('spread-volume-filter');
+    const volResults = $('spread-filter-results');
+    if (volFilter && volResults) {
+      volFilter.addEventListener('input', () => this._renderVolumeFilter(volFilter.value));
+      volFilter.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const first = volResults.querySelector('.spread-filter-item');
+          if (first) first.click();
+        } else if (e.key === 'Escape') {
+          if (volFilter.value) {
+            e.stopPropagation();
+            this._clearVolumeFilter();
+          }
+        }
+      });
+      document.addEventListener('pointerdown', (e) => {
+        if (!volResults.hidden && !volResults.contains(e.target) && e.target !== volFilter) {
+          volResults.hidden = true;
+        }
+      });
+    }
     $('spread-back').addEventListener('click', () => this.backToContents());
     $('spread-prev').addEventListener('click', () =>
       this._mode === 'index' ? this._stepIndex(-1) : this._stepEntry(-1)
@@ -192,7 +218,9 @@ export class UI {
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this._onEscape();
-      if (this.isSpreadOpen() && this._shareMenu.hidden) {
+      const activeTag = document.activeElement?.tagName;
+      const inInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+      if (this.isSpreadOpen() && this._shareMenu.hidden && !inInput) {
         if (this._mode === 'entry') {
           if (e.key === 'ArrowLeft') this._stepEntry(-1);
           if (e.key === 'ArrowRight') this._stepEntry(1);
@@ -217,7 +245,14 @@ export class UI {
           }
         }
       }
-      if (e.key === '/' && document.activeElement !== this._search) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        this._search.focus();
+        this._search.select();
+        return;
+      }
+      const tag = document.activeElement?.tagName;
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
         e.preventDefault();
         this._search.focus();
       }
@@ -297,6 +332,146 @@ export class UI {
     this._spreadBook.classList.toggle('mode-page', mode === 'page');
     this.closeShareMenu(); // the share anchor belongs to the page being replaced
     this._syncBackButton();
+    this._syncBreadcrumbs();
+  }
+
+  /** Return the currently open term (used by Ask AI for automatic grounding context). */
+  getActiveTerm() {
+    if (!this._activeTerm) return null;
+    const vol = volumeByLetter(this._activeTerm.letter);
+    return {
+      slug: this._activeTerm.slug,
+      title: this._activeTerm.term,
+      summary: this._activeTerm.definition,
+      volume: vol ? vol.label : this._folder || '',
+    };
+  }
+
+  /**
+   * Mount a pinned A2UI card into the right-hand page's top slot, with an
+   * Unpin button that restores the default interactive canvas.
+   */
+  pinRightCard(renderFn, { title = 'Pinned from Ask AI', onUnpin } = {}) {
+    const slot = this._pageRight.querySelector('#reading-desk-pin-slot');
+    const defaultTop = this._pageRight.querySelector('#reading-desk-default-top');
+    if (!slot) return false;
+    slot.replaceChildren();
+
+    const bar = document.createElement('div');
+    bar.className = 'desk-pin-bar';
+    const label = document.createElement('span');
+    label.className = 'desk-pin-label';
+    label.textContent = title;
+    const unpinBtn = document.createElement('button');
+    unpinBtn.type = 'button';
+    unpinBtn.className = 'desk-unpin-btn';
+    unpinBtn.textContent = 'Unpin';
+    unpinBtn.addEventListener('click', () => {
+      this.clearRightPin();
+      onUnpin?.();
+    });
+    bar.append(label, unpinBtn);
+
+    const body = document.createElement('div');
+    body.className = 'desk-pin-body';
+    renderFn(body);
+
+    slot.append(bar, body);
+    slot.hidden = false;
+    if (defaultTop) defaultTop.hidden = true;
+    return true;
+  }
+
+  clearRightPin() {
+    const slot = this._pageRight.querySelector('#reading-desk-pin-slot');
+    const defaultTop = this._pageRight.querySelector('#reading-desk-default-top');
+    if (slot) {
+      slot.replaceChildren();
+      slot.hidden = true;
+    }
+    if (defaultTop) defaultTop.hidden = false;
+  }
+
+  _syncBreadcrumbs() {
+    const volBtn = $('spread-crumb-volume');
+    const termSep = $('spread-crumb-sep-term');
+    const termSpan = $('spread-crumb-term');
+    const filterWrap = $('spread-filter-wrap');
+    const filterInput = $('spread-volume-filter');
+    if (!volBtn) return;
+
+    const vol = this._folder ? volumeByLetter(this._folder[0]) : null;
+    if (vol && (this._mode === 'index' || this._mode === 'entry')) {
+      volBtn.textContent = `Volume ${vol.label}`;
+      volBtn.hidden = false;
+      volBtn.disabled = this._mode === 'index';
+      if (filterWrap) filterWrap.hidden = false;
+      if (filterInput) filterInput.placeholder = `Filter in ${vol.label}…`;
+    } else {
+      volBtn.hidden = true;
+      if (filterWrap) filterWrap.hidden = true;
+    }
+
+    if (this._mode === 'entry' && this._activeTerm) {
+      if (termSep) termSep.hidden = false;
+      if (termSpan) {
+        termSpan.textContent = this._activeTerm.term;
+        termSpan.hidden = false;
+      }
+    } else {
+      if (termSep) termSep.hidden = true;
+      if (termSpan) termSpan.hidden = true;
+    }
+    this._clearVolumeFilter();
+  }
+
+  _renderVolumeFilter(query) {
+    const box = $('spread-filter-results');
+    if (!box || !this._folder) return;
+    const trimmed = String(query || '').trim();
+    if (!trimmed) {
+      box.hidden = true;
+      box.replaceChildren();
+      return;
+    }
+    const matches = filterVolumeTerms(rangeTerms(this._folder), trimmed, { limit: 10 });
+    box.replaceChildren();
+    if (!matches.length) {
+      const empty = document.createElement('p');
+      empty.className = 'spread-filter-empty';
+      empty.textContent = 'No matches in this volume';
+      box.appendChild(empty);
+    } else {
+      for (const term of matches) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'spread-filter-item';
+        btn.setAttribute('role', 'option');
+        const name = document.createElement('span');
+        name.className = 'spread-filter-term';
+        name.textContent = term.term;
+        const cat = document.createElement('span');
+        cat.className = 'spread-filter-cat';
+        cat.textContent = term.category;
+        btn.append(name, cat);
+        btn.addEventListener('click', () => {
+          this._clearVolumeFilter();
+          this.openEntry(term.slug, { from: 'volume', dir: 'next' });
+        });
+        box.appendChild(btn);
+      }
+    }
+    box.hidden = false;
+  }
+
+  _clearVolumeFilter() {
+    const input = $('spread-volume-filter');
+    const box = $('spread-filter-results');
+    if (input) input.value = '';
+    if (box) {
+      box.hidden = true;
+      box.replaceChildren();
+    }
   }
 
   /**
@@ -882,8 +1057,9 @@ export class UI {
       },
     ]);
 
+    // Left Page: Timeless Editorial Reference
     this._pageLeft.innerHTML = `
-      <div class="pg-entry">
+      <div class="pg-entry pg-editorial">
         <div class="pg-head">
           <p class="pg-breadcrumb">${escapeHtml(breadcrumb.text)}</p>
           <button class="pg-share" type="button" aria-haspopup="dialog" aria-expanded="false"
@@ -900,18 +1076,7 @@ export class UI {
         ${term.aka.length ? `<p class="pg-aka">also known as: ${escapeHtml(term.aka.join(', '))}</p>` : ''}
         <p class="pg-rule"></p>
         <p class="pg-def">${escapeHtml(term.definition)}</p>
-        ${this._renderPathBox(term)}
-      </div>`;
-    this._bindPathBox();
-    this._pageLeft.querySelector('.pg-share')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.toggleShareMenu(e.currentTarget);
-    });
-
-    this._pageRight.innerHTML = `
-      <div class="pg-entry">
-        <p class="pg-details">${escapeHtml(term.details)}</p>
-        ${this._renderEntryCard(term)}
+        ${term.details ? `<p class="pg-details">${escapeHtml(term.details)}</p>` : ''}
         ${
           citation || term.citation.url
             ? `<aside class="pg-citation">
@@ -927,21 +1092,76 @@ export class UI {
             : ''
         }
         ${this._renderContributors(term)}
-        ${
-          hasSecondPage(term)
-            ? `<button class="pg-flip-page" type="button">${icon('book-open')}<span>${escapeHtml(
-                entrySecondPage(term).cue
-              )}</span>${icon('arrow-right')}</button>`
-            : ''
-        }
-        <aside class="pg-trail" aria-live="polite"></aside>
+        ${this._renderPathBox(term)}
+      </div>`;
+    this._bindPathBox();
+    this._pageLeft.querySelector('.pg-share')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleShareMenu(e.currentTarget);
+    });
+
+    // Right Page: Living Interactive Canvas (Top Slot + Bottom 1-hop Mini-Graph)
+    const diagramHtml = term.explainer?.diagram ? this._renderDiagramFigure(term, term.explainer.diagram) : '';
+    const cardHtml = this._renderEntryCard(term);
+    const highlights = !diagramHtml && !cardHtml ? detailHighlights(term.details).slice(0, 3) : [];
+    const takeawaysHtml = highlights.length
+      ? `<aside class="desk-takeaways">
+           <p class="desk-slot-kicker">Key Takeaways</p>
+           <ul>${highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>
+         </aside>`
+      : '';
+    const collectionCardHtml = this._renderDeskCollectionCard(term);
+
+    this._pageRight.innerHTML = `
+      <div class="pg-entry pg-canvas">
+        <div class="desk-canvas-top" id="reading-desk-right-top">
+          <div class="desk-pin-slot" id="reading-desk-pin-slot" hidden></div>
+          <div class="desk-default-top" id="reading-desk-default-top">
+            ${diagramHtml || cardHtml || takeawaysHtml || `<aside class="desk-takeaways"><p class="desk-slot-kicker">Interactive Canvas</p><p class="desk-slot-empty">Ask AI about <strong>${escapeHtml(term.term)}</strong> to generate comparison tables or code cards and pin them here.</p></aside>`}
+            ${collectionCardHtml}
+            ${
+              hasSecondPage(term)
+                ? `<button class="pg-flip-page" type="button">${icon('book-open')}<span>${escapeHtml(
+                    entrySecondPage(term).cue
+                  )}</span>${icon('arrow-right')}</button>`
+                : ''
+            }
+          </div>
+        </div>
+        <div class="desk-canvas-bottom">
+          <aside class="pg-trail pg-mini-graph" aria-live="polite"></aside>
+        </div>
       </div>`;
     this._pageRight
       .querySelector('.pg-flip-page')
       ?.addEventListener('click', () => this._flipToPage(1));
+    this._pageRight.querySelectorAll('.desk-col-open').forEach((btn) =>
+      btn.addEventListener('click', () => this.openCollection(btn.dataset.collection))
+    );
     this._bindEntryCard();
     this._renderConceptTrail(term);
     this._resetScroll();
+  }
+
+  /** Compact Collection Progress card for the right-page top slot when a term sits on a path. */
+  _renderDeskCollectionCard(term) {
+    const active = this._path && this._path.collection.terms[this._path.index] === term.slug
+      ? { collection: this._path.collection, index: this._path.index }
+      : collectionsForTerm(term.slug)[0];
+    if (!active) return '';
+    const { collection, index } = active;
+    const total = collection.terms.length;
+    const pct = Math.round(((index + 1) / Math.max(1, total)) * 100);
+    return `
+      <aside class="desk-collection-card">
+        <div class="desk-col-head">
+          <span class="desk-slot-kicker">Collection Progress</span>
+          <span class="desk-col-step">Step ${index + 1} of ${total}</span>
+        </div>
+        <p class="desk-col-title">${escapeHtml(collection.title)}</p>
+        <div class="desk-col-bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
+        <button type="button" class="desk-col-open" data-collection="${escapeHtml(collection.id)}">View path overview →</button>
+      </aside>`;
   }
 
   /** Graph data became available: enable the Map action on the open entry. */
@@ -952,14 +1172,23 @@ export class UI {
   }
 
   /**
-   * Continue Learning strip: async — fills the .pg-trail container once the
-   * graph loads, guarded against stale renders when the user navigates away.
+   * 1-hop Related Terms mini-graph: renders immediately from term.related, then
+   * upgrades with weighted graph neighbors once graph.js loads.
    */
   _renderConceptTrail(term) {
     const container = this._pageRight.querySelector('.pg-trail');
     if (!container) return;
     const slug = term.slug;
-    container.innerHTML = '';
+
+    // Immediate 1-hop fallback from term.related so the mini-graph appears right away
+    const immediate = (term.related || [])
+      .map((s) => findTerm(s))
+      .filter(Boolean)
+      .slice(0, 6)
+      .map((t) => ({ slug: t.slug, label: t.term }));
+    if (immediate.length) this._renderLearning(container, immediate, term.term);
+    else container.innerHTML = '';
+
     (async () => {
       try {
         const { loadGraph, nearestTrail, FOUNDATION_SLUGS, neighbors } = await import('./graph.js');
@@ -972,37 +1201,81 @@ export class UI {
           trail,
           neighbors: neighbors(index, slug, { predicates: ['RELATED'] }),
           currentSlug: slug,
-          limit: 4,
+          limit: 6,
           labelOf: (s) => index.bySlug.get(s)?.label || s,
         });
         if (!isCurrentEntry(this._activeTerm?.slug, slug)) return;
-        this._renderLearning(container, items);
+        if (items.length) this._renderLearning(container, items, term.term);
       } catch {
-        if (isCurrentEntry(this._activeTerm?.slug, slug)) container.innerHTML = '';
+        // Keep immediate fallback if graph fetch fails
       }
     })();
   }
 
-  _renderLearning(container, items) {
+  _renderLearning(container, items, centerLabel = '') {
     container.innerHTML = '';
     if (!items.length) return;
+
+    // Build a compact hub-and-spoke SVG preview of the 1-hop neighborhood
+    const W = 320;
+    const H = 140;
+    const cx = W / 2;
+    const cy = H / 2;
+    const rx = 112;
+    const ry = 46;
+    const nodes = items.slice(0, 6);
+    const spokes = nodes
+      .map((item, i) => {
+        const angle = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
+        const nx = cx + Math.cos(angle) * rx;
+        const ny = cy + Math.sin(angle) * ry;
+        const short = item.label.length > 16 ? `${item.label.slice(0, 15)}…` : item.label;
+        return `
+          <line class="mg-edge" x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" />
+          <g class="mg-node" data-slug="${escapeHtml(item.slug)}" tabindex="0" role="button" aria-label="Open ${escapeHtml(item.label)}">
+            <circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="5" />
+            <text x="${nx.toFixed(1)}" y="${(ny + (ny < cy ? -9 : 14)).toFixed(1)}" text-anchor="middle">${escapeHtml(short)}</text>
+          </g>`;
+      })
+      .join('');
+    const centerShort = centerLabel.length > 18 ? `${centerLabel.slice(0, 17)}…` : centerLabel;
+
     container.innerHTML = `
-      <h3 class="pg-trail-title">Continue learning</h3>
-      <p class="pg-trail-note">Connected concepts</p>
-      <div class="pg-trail-path">${items
+      <div class="mg-head">
+        <h3 class="pg-trail-title">Related Terms · Mini Map</h3>
+        <span class="pg-trail-note">1-hop neighbors</span>
+      </div>
+      <svg class="mg-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="1-hop related terms around ${escapeHtml(centerLabel)}">
+        ${spokes}
+        <g class="mg-center">
+          <circle cx="${cx}" cy="${cy}" r="7.5" />
+          <text x="${cx}" y="${cy + 20}" text-anchor="middle">${escapeHtml(centerShort)}</text>
+        </g>
+      </svg>
+      <div class="pg-trail-path">${nodes
         .map(
           ({ slug, label }) =>
             `<button class="trail-chip" type="button" data-slug="${escapeHtml(slug)}">${escapeHtml(label)}</button>`
         )
         .join('')}</div>`;
-    container.querySelectorAll('.trail-chip').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const s = btn.dataset.slug;
-        if (s) {
-          btn.blur();
-          this.openEntry(s);
-        }
-      });
+
+    const navigate = (el) => {
+      const s = el.dataset.slug;
+      if (s) {
+        el.blur?.();
+        this.openEntry(s);
+      }
+    };
+    container.querySelectorAll('.trail-chip, .mg-node').forEach((el) => {
+      el.addEventListener('click', () => navigate(el));
+      if (el.classList.contains('mg-node')) {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            navigate(el);
+          }
+        });
+      }
     });
   }
 

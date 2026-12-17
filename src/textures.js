@@ -182,62 +182,112 @@ export function makeCoverTexture({ label, letters, count, c1, c2, roman }) {
 }
 
 /** Narrow spine design seen while the volume stands on the shelf. */
-export function makeSpineTexture({ label, letters, count, c1, c2, roman }) {
-  const W = 224;
-  const H = 800;
+export function makeSpineTexture({ label, letters, count, c1, c2, roman, finish = 'leather', baseColor = null, lightSpine = false }) {
+  const W = 256;
+  const H = 900;
   const { c, ctx } = makeCanvas(W, H);
 
-  const base = new THREE.Color(c1).lerp(new THREE.Color(c2), 0.5).multiplyScalar(0.5);
-  const light = base.clone().lerp(new THREE.Color('#ffffff'), 0.18);
-  const deep = base.clone().multiplyScalar(0.5);
+  const base = baseColor
+    ? new THREE.Color(baseColor)
+    : new THREE.Color(c1).lerp(new THREE.Color(c2), 0.5).multiplyScalar(0.46);
+  const highlight = base.clone().lerp(new THREE.Color('#ffffff'), lightSpine ? 0.16 : 0.18);
+  const edge = base.clone().multiplyScalar(lightSpine ? 0.76 : 0.52);
 
+  // Realistic rounded spine cylinder shading
   const grad = ctx.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, cssColor(deep.getStyle()));
-  grad.addColorStop(0.5, cssColor(light.getStyle()));
-  grad.addColorStop(1, cssColor(deep.getStyle()));
+  grad.addColorStop(0, cssColor(edge.getStyle()));
+  grad.addColorStop(0.14, cssColor(base.getStyle()));
+  grad.addColorStop(0.44, cssColor(highlight.getStyle()));
+  grad.addColorStop(0.84, cssColor(base.getStyle()));
+  grad.addColorStop(1, cssColor(edge.getStyle()));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // gold bands top & bottom
-  ctx.fillStyle = 'rgba(245,210,138,0.9)';
-  ctx.fillRect(14, 40, W - 28, 5);
-  ctx.fillRect(14, 62, W - 28, 2);
-  ctx.fillRect(14, H - 66, W - 28, 5);
-  ctx.fillRect(14, H - 44, W - 28, 2);
+  // Procedural bookcloth linen weave vs pebbled calfskin leather grain
+  if (finish === 'linen') {
+    ctx.fillStyle = lightSpine ? 'rgba(90,72,48,0.06)' : 'rgba(255,248,235,0.045)';
+    for (let y = 0; y < H; y += 5) ctx.fillRect(0, y, W, 1);
+    ctx.fillStyle = lightSpine ? 'rgba(70,54,34,0.055)' : 'rgba(0,0,0,0.05)';
+    for (let x = 0; x < W; x += 5) ctx.fillRect(x, 0, 1, H);
+  } else {
+    let seed = (label.charCodeAt(0) * 131 + (letters[1]?.charCodeAt(0) || 65) * 17) >>> 0;
+    const next = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 1600; i++) {
+      const gx = next() * W;
+      const gy = next() * H;
+      const r = 0.8 + next() * 1.4;
+      ctx.fillStyle = next() > 0.5 ? 'rgba(255,242,218,0.04)' : 'rgba(0,0,0,0.07)';
+      ctx.fillRect(gx, gy, r, r);
+    }
+  }
 
+  // Subtle top & bottom metallic gold bands (like Visual 1 & Turn 3 prototype)
+  const foilGrad = ctx.createLinearGradient(14, 0, W - 14, 0);
+  if (lightSpine) {
+    foilGrad.addColorStop(0, '#9d8254');
+    foilGrad.addColorStop(0.5, '#c5aa76');
+    foilGrad.addColorStop(1, '#8c7246');
+  } else {
+    foilGrad.addColorStop(0, '#a87b32');
+    foilGrad.addColorStop(0.35, '#eed08a');
+    foilGrad.addColorStop(0.55, '#faebc0');
+    foilGrad.addColorStop(0.85, '#d6a852');
+    foilGrad.addColorStop(1, '#9a6e28');
+  }
+
+  const drawBand = (y, h) => {
+    ctx.fillStyle = lightSpine ? 'rgba(60,45,25,0.12)' : 'rgba(0,0,0,0.38)';
+    ctx.fillRect(10, y + 2, W - 20, h);
+    ctx.fillStyle = foilGrad;
+    ctx.fillRect(10, y, W - 20, h);
+  };
+  drawBand(36, 4);
+  drawBand(50, 2);
+  drawBand(H - 60, 4);
+  drawBand(H - 46, 2);
+
+  // Subtle horizontal raised spine cords near top & bottom
+  const drawCord = (y) => {
+    const cg = ctx.createLinearGradient(0, y - 4, 0, y + 7);
+    cg.addColorStop(0, 'rgba(0,0,0,0.14)');
+    cg.addColorStop(0.4, 'rgba(255,248,232,0.12)');
+    cg.addColorStop(1, 'rgba(0,0,0,0.22)');
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, y - 4, W, 11);
+  };
+  drawCord(86);
+  drawCord(H - 96);
+
+  // Crisp horizontal range title (e.g. A-B, S-T) near top of spine
   ctx.textAlign = 'center';
+  const rangeText = `${letters[0]}–${letters[1]}`;
+  ctx.font = '600 72px Georgia, "Times New Roman", serif';
+  if (lightSpine) {
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.fillText(rangeText, W / 2, 186);
+    ctx.fillStyle = '#3a2d1d';
+    ctx.fillText(rangeText, W / 2, 184);
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.48)';
+    ctx.fillText(rangeText, W / 2, 187);
+    ctx.fillStyle = foilGrad;
+    ctx.fillText(rangeText, W / 2, 184);
+  }
 
-  // big range letters stacked: A – B
-  ctx.fillStyle = '#f9ecd6';
-  ctx.shadowColor = 'rgba(0,0,0,0.4)';
-  ctx.shadowBlur = 10;
-  ctx.font = '600 120px Georgia, serif';
-  ctx.fillText(label[0], W / 2, 210);
-  ctx.font = '600 60px Georgia, serif';
-  ctx.fillStyle = 'rgba(245,210,138,0.9)';
-  ctx.fillText('–', W / 2, 268);
-  ctx.font = '600 120px Georgia, serif';
-  ctx.fillStyle = '#f9ecd6';
-  ctx.fillText(letters[1], W / 2, 388);
-  ctx.shadowBlur = 0;
+  // Subtle term count beneath the range title
+  ctx.font = '600 21px Inter, system-ui, sans-serif';
+  ctx.fillStyle = lightSpine ? 'rgba(58,45,29,0.58)' : 'rgba(246,228,190,0.62)';
+  ctx.fillText(`${count}`, W / 2, 234);
+  ctx.font = '600 14px Inter, system-ui, sans-serif';
+  ctx.fillText(count === 1 ? 'ENTRY' : 'ENTRIES', W / 2, 256);
 
-  // title, rotated like a real spine (sized so the longer wordmark clears
-  // the big range letters above and the roman/term count below)
-  ctx.save();
-  ctx.translate(W / 2, H * 0.66);
-  ctx.rotate(Math.PI / 2);
-  ctx.font = '600 22px Georgia, serif';
-  ctx.fillStyle = 'rgba(249,236,214,0.85)';
-  ctx.fillText('TheAIDictionary', 0, 12);
-  ctx.restore();
-
-  ctx.font = '600 30px Georgia, serif';
-  ctx.fillStyle = 'rgba(245,210,138,0.85)';
+  // Delicate roman numeral near the foot
+  ctx.font = '500 22px Georgia, serif';
+  ctx.fillStyle = lightSpine ? 'rgba(58,45,29,0.5)' : 'rgba(241,210,142,0.65)';
   ctx.fillText(roman, W / 2, H - 120);
-
-  ctx.font = 'italic 500 24px Georgia, serif';
-  ctx.fillStyle = 'rgba(249,236,214,0.6)';
-  ctx.fillText(`${count} ${count === 1 ? 'term' : 'terms'}`, W / 2, H - 86);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

@@ -36,31 +36,46 @@ function text(tag, className, value) {
 }
 
 export class VolumeCard {
-  constructor(element) {
+  constructor(element, { onOpen } = {}) {
     this.element = element;
+    this.onOpen = onOpen;
     this.point = null;
+    this._folder = null;
   }
 
   show(data, point) {
     this.point = point;
-    this.element.replaceChildren();
-    this.element.style.setProperty('--volume-accent', data.color);
-    this.element.append(
-      text('p', 'volume-card-kicker', `Volume ${data.label}`),
-      text('h2', 'volume-card-title', `${data.count.toLocaleString()} terms`)
-    );
-    if (data.samples.length) {
-      const list = document.createElement('ul');
-      list.className = 'volume-card-samples';
-      for (const sample of data.samples) {
-        const item = document.createElement('li');
-        item.textContent = sample;
-        list.appendChild(item);
+    const sameFolder = this._folder === data.folder && this.element.classList.contains('visible');
+    this._folder = data.folder;
+    if (!sameFolder) {
+      this.element.replaceChildren();
+      this.element.style.setProperty('--volume-accent', data.color);
+      this.element.append(
+        text('p', 'volume-card-kicker', `Volume ${data.label}`),
+        text('h2', 'volume-card-title', `${data.count.toLocaleString()} terms`)
+      );
+      if (data.samples.length) {
+        const list = document.createElement('ul');
+        list.className = 'volume-card-samples';
+        for (const sample of data.samples) {
+          const item = document.createElement('li');
+          item.textContent = sample;
+          list.appendChild(item);
+        }
+        this.element.appendChild(list);
       }
-      this.element.appendChild(list);
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'volume-card-open';
+      action.textContent = 'Open Volume →';
+      action.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.onOpen?.(data.folder);
+      });
+      this.element.appendChild(action);
+      this.element.classList.add('visible');
+      this.element.setAttribute('aria-hidden', 'false');
     }
-    this.element.classList.add('visible');
-    this.element.setAttribute('aria-hidden', 'false');
     this.move(point);
   }
 
@@ -81,6 +96,7 @@ export class VolumeCard {
 
   hide() {
     this.point = null;
+    this._folder = null;
     this.element.classList.remove('visible');
     this.element.setAttribute('aria-hidden', 'true');
   }

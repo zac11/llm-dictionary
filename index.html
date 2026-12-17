@@ -69,8 +69,9 @@
       <div class="ask-card" role="dialog" aria-modal="true" aria-label="Ask TheAIDictionary">
         <button class="ask-close" id="ask-close" aria-label="Close Ask"><svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         <div class="ask-head">
-          <p class="graph-eyebrow">Ask TheAIDictionary</p>
-          <h2>Grounded answers</h2>
+          <p class="graph-eyebrow">Ask TheAIDictionary · A2UI</p>
+          <h2>Grounded companion</h2>
+          <p id="ask-context-badge" class="ask-context-badge" hidden></p>
           <p id="ask-status" class="ask-status" role="status" aria-live="polite">Ask about any AI term…</p>
         </div>
         <form id="ask-form" class="ask-form" autocomplete="off">
@@ -81,7 +82,7 @@
       </div>
     </section>
 
-    <!-- Top chrome -->
+    <!-- Top chrome: unified floating glassmorphism command bar -->
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark">A</span>
@@ -97,10 +98,11 @@
         <input
           id="search"
           type="search"
-          placeholder="What do you want to understand?"
+          placeholder="Search AI terms or ask a question…"
           autocomplete="off"
           spellcheck="false"
         />
+        <kbd class="search-kbd" aria-hidden="true">⌘K</kbd>
         <button
           id="search-clear"
           class="search-clear"
@@ -112,6 +114,18 @@
           <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
+      <nav id="mode-pills" class="mode-pills" aria-label="Primary modes">
+        <button type="button" class="mode-pill active" data-mode="shelf" aria-pressed="true">Shelf</button>
+        <button type="button" class="mode-pill" data-mode="map" aria-pressed="false">Knowledge Map</button>
+        <button type="button" class="mode-pill" data-mode="ask" aria-pressed="false">Ask AI</button>
+      </nav>
+      <div class="collections-nav" id="collections-nav">
+        <button id="collections-toggle" class="explore-toggle collections-toggle" type="button" aria-haspopup="menu" aria-expanded="false">
+          <span>Collections</span>
+          <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="collections-menu" class="explore-menu collections-menu" role="menu" hidden></div>
+      </div>
       <div class="explore-nav">
         <button id="explore-toggle" class="explore-toggle" type="button" aria-haspopup="menu" aria-expanded="false">
           <span>Explore</span>
@@ -120,6 +134,9 @@
         <div id="explore-menu" class="explore-menu" role="menu" hidden></div>
       </div>
     </header>
+
+    <!-- List / Grid alternative index view (accessible & mobile-first fallback) -->
+    <section id="archive-index" class="archive-index" aria-label="Dictionary volumes index" hidden></section>
 
     <!-- Welcome modal: archive introduction + discovery card, centred over the
          library. Read it, close it, then browse the dictionary. -->
@@ -166,7 +183,14 @@
     <!-- Helper hints -->
     <div id="hint" class="hint">
       <span class="hint-dot"></span>
-      Drag to look around · Scroll to zoom · Click a book to pull it off the shelf
+      Digital Archive · Hover a spine to peek · ⌘K
+    </div>
+
+    <!-- Bottom-right view mode toggle: 3D | List | Grid -->
+    <div id="view-switcher" class="view-switcher" role="group" aria-label="Library view mode">
+      <button type="button" class="view-switch-btn active" data-view-mode="3d" aria-pressed="true">3D</button>
+      <button type="button" class="view-switch-btn" data-view-mode="list" aria-pressed="false">List</button>
+      <button type="button" class="view-switch-btn" data-view-mode="grid" aria-pressed="false">Grid</button>
     </div>
 
     <!-- Volume navigation (A–B … Y–Z rail) -->
@@ -182,6 +206,30 @@
         aria-modal="true"
         aria-label="Dictionary book"
       >
+        <div class="spread-header" id="spread-header">
+          <nav class="spread-breadcrumbs" aria-label="Reading location">
+            <button type="button" class="crumb-btn crumb-shelf" id="spread-crumb-shelf">
+              <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
+              <span>Return to Shelf</span>
+            </button>
+            <span class="crumb-sep" aria-hidden="true">•</span>
+            <button type="button" class="crumb-btn crumb-volume" id="spread-crumb-volume" hidden></button>
+            <span class="crumb-sep" id="spread-crumb-sep-term" aria-hidden="true" hidden>•</span>
+            <span class="crumb-current" id="spread-crumb-term" hidden></span>
+          </nav>
+          <div class="spread-filter-wrap" id="spread-filter-wrap" hidden>
+            <input
+              id="spread-volume-filter"
+              class="spread-volume-filter"
+              type="search"
+              placeholder="Filter in volume…"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Filter terms in current volume"
+            />
+            <div id="spread-filter-results" class="spread-filter-results" role="listbox" hidden></div>
+          </div>
+        </div>
         <button class="spread-close" id="spread-close" aria-label="Close book"><svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         <div class="spread-pages">
           <section class="page page-left" id="page-left"></section>
