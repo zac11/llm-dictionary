@@ -696,14 +696,14 @@ export class Library {
   }
 
   _fadeDeskProps(shadowOpacity) {
-    const s0 = this._deskShadow.opacity;
-    return this.anim.add(0.6, (k) => {
-      this._deskShadow.opacity = lerp(s0, shadowOpacity, k);
+    const s0 = this._deskShadow.material.opacity;
+    return this.anim.add(0.3, (k) => {
+      this._deskShadow.material.opacity = lerp(s0, shadowOpacity, k);
     }, easeOutCubic);
   }
 
   // ---------------- the ritual ----------------
-  /** Glide to the shelf, slide the volume out, fly it to the desk, open it. */
+  /** 4-stage pull-and-open: slide clear (150ms) -> glide to desk (300ms) -> hinge open (250ms) -> DOM handoff. */
   async pullOutBook(folder) {
     const item = this.items.find((it) => it.vol.folder === folder);
     if (!item || this._pulled) return;
@@ -719,28 +719,29 @@ export class Library {
     if (this._reducedMotion) {
       item.book3d.snapOpen(this._anchor(item));
       item.group.visible = false;
-      this._deskShadow.opacity = 0.55;
-      await this._camTo(READING_POSE, 0.6);
+      this._deskShadow.material.opacity = 0.55;
+      await this._camTo(READING_POSE, 0);
       return;
     }
 
     item.book3d.poseAtShelf(item.slot);
     item.group.visible = false;
 
-    await this._camTo(this._focusPose(item), 0.85);
-    if (stale()) return;
+    // 0–150ms: volume slides completely clear of its shelf slot
     await item.book3d.slideOut();
     if (stale()) return;
+    // 150–450ms: rotate spine-first -> cover-first and glide onto desk as shelf softens
     await Promise.all([
       item.book3d.flyToDesk(this._anchor(item)),
-      this._camTo(READING_POSE, 0.95),
+      this._camTo(READING_POSE, 0.3),
       this._fadeDeskProps(0.55),
     ]);
     if (stale()) return;
+    // 450–700ms: front cover hinges open with spring momentum
     await item.book3d.open();
   }
 
-  /** Close the book, fly it back and slide it into its slot. */
+  /** Reverse sequence: close cover -> rotate & glide back -> slide into slot. */
   async returnBook() {
     const item = this._pulled;
     if (!item) return;
@@ -755,8 +756,8 @@ export class Library {
     if (this._reducedMotion) {
       item.book3d.group.visible = false;
       item.group.visible = true;
-      this._deskShadow.opacity = 0;
-      await this._camTo(OVERVIEW_POSE, 0.6);
+      this._deskShadow.material.opacity = 0;
+      await this._camTo(OVERVIEW_POSE, 0);
       return;
     }
 
@@ -764,7 +765,7 @@ export class Library {
     if (stale()) return;
     await Promise.all([
       item.book3d.flyBack(slotPose),
-      this._camTo(OVERVIEW_POSE, 0.95),
+      this._camTo(OVERVIEW_POSE, 0.3),
       this._fadeDeskProps(0),
     ]);
     if (stale()) return;
