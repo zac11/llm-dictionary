@@ -475,6 +475,13 @@ export class Library {
     );
   }
 
+  _focusPose(item) {
+    return {
+      pos: [item.slot.x * 0.42, 0.08, 11.2],
+      target: [item.slot.x * 0.65, item.slot.shelfTop + item.h / 2, -0.5],
+    };
+  }
+
   _anchor() {
     return {
       pos: new THREE.Vector3(0, -0.05, 2.5),
@@ -483,7 +490,7 @@ export class Library {
   }
 
   // ---------------- the ritual ----------------
-  /** 4-stage pull-and-open: slide clear (150ms) -> glide forward (300ms) -> hinge open (250ms) -> DOM handoff. */
+  /** Glide to the shelf, slide the volume out, fly it to the desk, and open it. */
   async pullOutBook(folder) {
     const item = this.items.find((it) => it.vol.folder === folder);
     if (!item || this._pulled) return;
@@ -506,17 +513,19 @@ export class Library {
     item.book3d.poseAtShelf(item.slot);
     item.group.visible = false;
 
+    await this._camTo(this._focusPose(item), 0.75);
+    if (stale()) return;
     await item.book3d.slideOut();
     if (stale()) return;
     await Promise.all([
       item.book3d.flyToDesk(this._anchor()),
-      this._camTo(READING_POSE, 0.3),
+      this._camTo(READING_POSE, 0.95),
     ]);
     if (stale()) return;
     await item.book3d.open();
   }
 
-  /** Reverse sequence: close cover -> rotate & glide back -> slide into shadow-box slot. */
+  /** Close the book, fly it back to the shelf, and slide it into its slot. */
   async returnBook() {
     const item = this._pulled;
     if (!item) return;
@@ -539,7 +548,7 @@ export class Library {
     if (stale()) return;
     await Promise.all([
       item.book3d.flyBack(slotPose),
-      this._camTo(OVERVIEW_POSE, 0.3),
+      this._camTo(OVERVIEW_POSE, 0.95),
     ]);
     if (stale()) return;
     await item.book3d.slideIn();
@@ -550,7 +559,7 @@ export class Library {
   }
 
   overview() {
-    return this._camTo(OVERVIEW_POSE, 0.6);
+    return this._camTo(OVERVIEW_POSE, 0.9);
   }
 
   screenPointOf(folder) {

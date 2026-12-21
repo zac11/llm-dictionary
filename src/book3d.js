@@ -102,14 +102,14 @@ export class AnimatedBook {
 
   slideOut() {
     const z0 = this.group.position.z;
-    return this.anim.add(0.15, (k) => {
+    return this.anim.add(0.45, (k) => {
       this.group.position.z = z0 + SLIDE * k;
     }, easeOutCubic);
   }
 
   slideIn() {
     const z0 = this.group.position.z;
-    return this.anim.add(0.15, (k) => {
+    return this.anim.add(0.4, (k) => {
       this.group.position.z = z0 - SLIDE * k;
     }, easeInOutCubic);
   }
@@ -130,22 +130,22 @@ export class AnimatedBook {
     const endRotY = toShelf ? Math.PI / 2 : 0;
     const startRotX = this.group.rotation.x;
     const endRotX = toShelf ? 0 : target.rotX;
-    return this.anim.add(0.3, (k) => {
+    return this.anim.add(0.95, (k) => {
       this.group.position.lerpVectors(startPos, endPos, k);
-      this.group.position.y += Math.sin(Math.PI * k) * 0.85; // graceful arc lift
+      this.group.position.y += Math.sin(Math.PI * k) * 1.05; // arc lift
       this.group.rotation.y = lerp(startRotY, endRotY, k);
       this.group.rotation.x = lerp(startRotX, endRotX, k);
     }, easeInOutCubic);
   }
 
-  /** Swing the cover open with spring momentum and a flutter of loose pages (450–700ms). */
+  /** Swing the cover open with a flutter of loose pages. */
   async open() {
-    const cover = this.anim.add(0.25, (k) => {
+    const cover = this.anim.add(0.75, (k) => {
       this._frontPivot.rotation.y = OPEN_ANGLE * k;
-    }, (t) => easeOutBack(t, 1.25));
+    }, (t) => easeOutBack(t, 1.4));
     const pages = this._loosePivots.map((pivot, i) =>
-      this.anim.delay(0.05 + i * 0.04).then(() =>
-        this.anim.add(0.18, (k) => {
+      this.anim.delay(0.16 + i * 0.12).then(() =>
+        this.anim.add(0.5, (k) => {
           pivot.rotation.y = (OPEN_ANGLE + 0.14 + i * 0.09) * k;
         }, easeInOutCubic)
       )
@@ -155,14 +155,14 @@ export class AnimatedBook {
 
   async close() {
     const pages = this._loosePivots.map((pivot, i) =>
-      this.anim.delay(i * 0.025).then(() =>
-        this.anim.add(0.14, (k) => {
+      this.anim.delay(i * 0.06).then(() =>
+        this.anim.add(0.32, (k) => {
           pivot.rotation.y = (OPEN_ANGLE + 0.14 + i * 0.09) * (1 - k);
         }, easeInOutCubic)
       )
     );
-    const cover = this.anim.delay(0.06).then(() =>
-      this.anim.add(0.2, (k) => {
+    const cover = this.anim.delay(0.18).then(() =>
+      this.anim.add(0.5, (k) => {
         this._frontPivot.rotation.y = OPEN_ANGLE * (1 - k);
       }, easeInOutCubic)
     );
