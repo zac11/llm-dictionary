@@ -408,16 +408,45 @@ export class Library {
       return;
     }
     const folder = this._pick(e);
-    if (folder !== this._hover) {
-      this._setHover(folder);
-      this._renderer.domElement.style.cursor = folder ? 'pointer' : 'default';
+    if (folder) {
+      clearTimeout(this._hoverHideTimer);
+      this._hoverHideTimer = null;
+      if (folder !== this._hover) {
+        this._setHover(folder);
+      }
+      this._renderer.domElement.style.cursor = 'pointer';
+    } else {
+      this._renderer.domElement.style.cursor = 'default';
+      if (this._hover && !this._cardHovered) {
+        this._scheduleHoverClear(260);
+      }
     }
   };
 
   _onLeave = () => {
     this._parallaxTarget = { yaw: 0, pitch: 0 };
-    this._setHover(null);
+    if (this._hover && !this._cardHovered) {
+      this._scheduleHoverClear(260);
+    }
   };
+
+  setCardHovered(hovered) {
+    this._cardHovered = Boolean(hovered);
+    if (this._cardHovered) {
+      clearTimeout(this._hoverHideTimer);
+      this._hoverHideTimer = null;
+    } else if (this._hover) {
+      this._scheduleHoverClear(180);
+    }
+  }
+
+  _scheduleHoverClear(delayMs) {
+    clearTimeout(this._hoverHideTimer);
+    this._hoverHideTimer = setTimeout(() => {
+      this._hoverHideTimer = null;
+      if (!this._cardHovered) this._setHover(null);
+    }, delayMs);
+  }
 
   _onClick = (e) => {
     if (this.anim.busy) {
@@ -430,6 +459,8 @@ export class Library {
   };
 
   _setHover(folder) {
+    clearTimeout(this._hoverHideTimer);
+    this._hoverHideTimer = null;
     this._hover = folder;
     this._emitHover();
   }
@@ -443,7 +474,13 @@ export class Library {
       paused: !this._active,
     });
     if (state === 'hide') this.hooks.onHoverVolume(null);
-    else this.hooks.onHoverVolume({ folder: this._hover, point: this.screenPointOf(this._hover) });
+    else {
+      this.hooks.onHoverVolume({
+        folder: this._hover,
+        point: this.screenPointOf(this._hover),
+        anchor: this.screenTopPointOf(this._hover),
+      });
+    }
   }
 
   // ---------------- camera ----------------
@@ -498,6 +535,7 @@ export class Library {
     const stale = () => ritual !== this._ritual;
 
     this._pulled = item;
+    this._cardHovered = false;
     this._setHover(null);
 
     await this._intro;
@@ -567,6 +605,22 @@ export class Library {
     if (!item) return null;
     const v = new THREE.Vector3();
     item.mesh.getWorldPosition(v);
+    v.project(this._camera);
+    const rect = this._renderer.domElement.getBoundingClientRect();
+    return {
+      x: rect.left + ((v.x + 1) / 2) * rect.width,
+      y: rect.top + ((1 - v.y) / 2) * rect.height,
+      visible: v.z < 1,
+    };
+  }
+
+  /** Project the top-center of a volume's spine for placing the hover plaque above the book. */
+  screenTopPointOf(folder) {
+    const item = this.items.find((it) => it.vol.folder === folder);
+    if (!item) return null;
+    const v = new THREE.Vector3();
+    item.mesh.getWorldPosition(v);
+    v.y += item.h / 2 + 0.06;
     v.project(this._camera);
     const rect = this._renderer.domElement.getBoundingClientRect();
     return {

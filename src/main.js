@@ -17,6 +17,7 @@ const container = document.getElementById('scene-container');
 const state = { folder: null, busy: false, view: 'library', map: null, shelfMode: '3d' };
 const volumeCard = new VolumeCard(document.getElementById('volume-card'), {
   onOpen: (folder) => openVolumeRitual(folder),
+  onHoverChange: (hovered) => realLibrary?.setCardHovered?.(hovered),
 });
 const volumesByFolder = new Map(volumes.map((volume) => [volume.folder, volume]));
 const motionPreference = new MotionPreference(window.matchMedia('(prefers-reduced-motion: reduce)'));
@@ -56,7 +57,7 @@ if (webglAvailable) {
         if (!hover?.point?.visible) return volumeCard.hide();
         const volume = volumesByFolder.get(hover.folder);
         if (!volume) return volumeCard.hide();
-        volumeCard.show(volumeCardData(volume, rangeTerms(volume.folder)), hover.point);
+        volumeCard.show(volumeCardData(volume, rangeTerms(volume.folder)), hover.point, hover.anchor);
       },
     });
   } catch (error) {
