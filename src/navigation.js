@@ -54,3 +54,26 @@ function safeDecode(value) {
     return value;
   }
 }
+
+/**
+ * Filter entries inside the currently open volume for instant jump-to-term
+ * without paginating through hundreds of entries. Prefix matches rank first.
+ */
+export function filterVolumeTerms(terms = [], query = '', { limit = 12 } = {}) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return [];
+  const prefix = [];
+  const contains = [];
+  for (const entry of terms) {
+    const name = String(entry?.term || '').toLowerCase();
+    const aliases = Array.isArray(entry?.aka) ? entry.aka.map((a) => String(a).toLowerCase()) : [];
+    const cat = String(entry?.category || '').toLowerCase();
+    if (name.startsWith(q) || aliases.some((a) => a.startsWith(q))) {
+      prefix.push(entry);
+    } else if (name.includes(q) || aliases.some((a) => a.includes(q)) || cat.includes(q)) {
+      contains.push(entry);
+    }
+  }
+  return [...prefix, ...contains].slice(0, limit);
+}
+

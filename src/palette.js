@@ -81,3 +81,40 @@ export const CATEGORY_COLORS = {
 export function categoryColor(category = 'General') {
   return CATEGORY_COLORS[category] || CATEGORY_COLORS.General;
 }
+
+/**
+ * British Museum heirloom bookbinding palette (Option 1):
+ * deep oxblood, British racing green, midnight navy, burnished cognac,
+ * charcoal morocco, claret, walnut, and warm aged vellum/parchment bookcloth.
+ */
+export const VOLUME_BINDINGS = [
+  { color: '#5b1e1c', kind: 'leather', light: false }, // A–B Deep oxblood
+  { color: '#1f412e', kind: 'leather', light: false }, // C–D British racing green
+  { color: '#1d2e49', kind: 'leather', light: false }, // E–F Midnight navy
+  { color: '#8f5324', kind: 'leather', light: false }, // G–H Burnished cognac
+  { color: '#242321', kind: 'leather', light: false }, // I–J Charcoal morocco
+  { color: '#581d22', kind: 'leather', light: false }, // K–L Deep claret
+  { color: '#472b1b', kind: 'leather', light: false }, // M–N Dark walnut
+  { color: '#bda277', kind: 'linen',   light: true  }, // O–P Aged vellum linen
+  { color: '#1e3e2d', kind: 'leather', light: false }, // Q–R Hunter green
+  { color: '#d7cab0', kind: 'linen',   light: true  }, // S–T Warm parchment cloth
+  { color: '#5f201e', kind: 'leather', light: false }, // U–V Heritage crimson
+  { color: '#1e2c46', kind: 'leather', light: false }, // W–X Prussian navy
+  { color: '#3b2416', kind: 'leather', light: false }, // Y–Z Espresso leather
+];
+
+export function volumeFinish(index = 0) {
+  const binding = VOLUME_BINDINGS[index % VOLUME_BINDINGS.length];
+  const kind = binding.kind;
+  return {
+    kind,
+    color: binding.color,
+    light: binding.light,
+    roughness: kind === 'leather' ? 0.5 : 0.8,
+    metalness: kind === 'leather' ? 0.12 : 0.04,
+    foil: binding.light ? '#42301b' : '#efd08a',
+    foilHighlight: binding.light ? '#261a0e' : '#fff0c4',
+  };
+}
+
+

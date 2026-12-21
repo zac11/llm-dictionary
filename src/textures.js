@@ -129,10 +129,10 @@ export function makeCoverTexture({ label, letters, count, c1, c2, roman }) {
   ctx.strokeRect(44, 44, W - 88, H - 88);
 
   ctx.fillStyle = 'rgba(245,210,138,0.85)';
-  ctx.font = '600 23px Georgia, serif';
+  ctx.font = '600 22px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText('✦  N E U R O P A E D I A  ✦', W / 2, 96);
+  ctx.fillText('✦  THE AI DICTIONARY  ✦', W / 2, 96);
 
   // big range label — shrunk until it sits inside the gold border
   ctx.shadowColor = 'rgba(0,0,0,0.35)';
@@ -182,62 +182,188 @@ export function makeCoverTexture({ label, letters, count, c1, c2, roman }) {
 }
 
 /** Narrow spine design seen while the volume stands on the shelf. */
-export function makeSpineTexture({ label, letters, count, c1, c2, roman }) {
-  const W = 224;
-  const H = 800;
+export function makeSpineTexture({ label, letters, count, c1, c2, roman, finish = 'leather', baseColor = null, lightSpine = false }) {
+  const W = 256;
+  const H = 900;
   const { c, ctx } = makeCanvas(W, H);
 
-  const base = new THREE.Color(c1).lerp(new THREE.Color(c2), 0.5).multiplyScalar(0.5);
-  const light = base.clone().lerp(new THREE.Color('#ffffff'), 0.18);
-  const deep = base.clone().multiplyScalar(0.5);
+  const base = baseColor
+    ? new THREE.Color(baseColor)
+    : new THREE.Color(c1).lerp(new THREE.Color(c2), 0.5).multiplyScalar(0.46);
+  const highlight = base.clone().lerp(new THREE.Color('#fff5e0'), lightSpine ? 0.14 : 0.16);
+  const edge = base.clone().multiplyScalar(lightSpine ? 0.68 : 0.42);
 
+  // Realistic rounded leather spine cylinder shading
   const grad = ctx.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, cssColor(deep.getStyle()));
-  grad.addColorStop(0.5, cssColor(light.getStyle()));
-  grad.addColorStop(1, cssColor(deep.getStyle()));
+  grad.addColorStop(0, cssColor(edge.getStyle()));
+  grad.addColorStop(0.15, cssColor(base.getStyle()));
+  grad.addColorStop(0.42, cssColor(highlight.getStyle()));
+  grad.addColorStop(0.82, cssColor(base.getStyle()));
+  grad.addColorStop(1, cssColor(edge.getStyle()));
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // gold bands top & bottom
-  ctx.fillStyle = 'rgba(245,210,138,0.9)';
-  ctx.fillRect(14, 40, W - 28, 5);
-  ctx.fillRect(14, 62, W - 28, 2);
-  ctx.fillRect(14, H - 66, W - 28, 5);
-  ctx.fillRect(14, H - 44, W - 28, 2);
+  // Antique head & tail aging patina
+  const patina = ctx.createLinearGradient(0, 0, 0, H);
+  patina.addColorStop(0, 'rgba(12,6,2,0.28)');
+  patina.addColorStop(0.08, 'rgba(0,0,0,0)');
+  patina.addColorStop(0.92, 'rgba(0,0,0,0)');
+  patina.addColorStop(1, 'rgba(12,6,2,0.34)');
+  ctx.fillStyle = patina;
+  ctx.fillRect(0, 0, W, H);
 
+  // Procedural woven parchment bookcloth vs pebbled calfskin morocco grain
+  if (finish === 'linen') {
+    ctx.fillStyle = lightSpine ? 'rgba(92,70,42,0.065)' : 'rgba(255,248,235,0.045)';
+    for (let y = 0; y < H; y += 5) ctx.fillRect(0, y, W, 1);
+    ctx.fillStyle = lightSpine ? 'rgba(72,54,32,0.06)' : 'rgba(0,0,0,0.05)';
+    for (let x = 0; x < W; x += 5) ctx.fillRect(x, 0, 1, H);
+  } else {
+    let seed = (label.charCodeAt(0) * 131 + (letters[1]?.charCodeAt(0) || 65) * 17) >>> 0;
+    const next = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < 2200; i++) {
+      const gx = next() * W;
+      const gy = next() * H;
+      const r = 0.8 + next() * 1.6;
+      ctx.fillStyle = next() > 0.5 ? 'rgba(255,240,210,0.045)' : 'rgba(0,0,0,0.09)';
+      ctx.fillRect(gx, gy, r, r);
+    }
+  }
+
+  // Metallic gold-leaf tooling gradient (or antique bronze on pale vellum)
+  const foilGrad = ctx.createLinearGradient(16, 0, W - 16, 0);
+  if (lightSpine) {
+    foilGrad.addColorStop(0, '#6e522d');
+    foilGrad.addColorStop(0.45, '#4b3519');
+    foilGrad.addColorStop(1, '#7a5d35');
+  } else {
+    foilGrad.addColorStop(0, '#9c712c');
+    foilGrad.addColorStop(0.32, '#ebd08a');
+    foilGrad.addColorStop(0.54, '#fbf0ca');
+    foilGrad.addColorStop(0.84, '#d1a34e');
+    foilGrad.addColorStop(1, '#8c6222');
+  }
+
+  const drawFoilRule = (y, h = 2, inset = 14, alpha = 0.85) => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = lightSpine ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.45)';
+    ctx.fillRect(inset, y + 1.5, W - inset * 2, h);
+    ctx.fillStyle = foilGrad;
+    ctx.fillRect(inset, y, W - inset * 2, h);
+    ctx.restore();
+  };
+
+  // Sculpted raised leather hub cords with gilt flanking fillets
+  const drawHub = (y) => {
+    const cg = ctx.createLinearGradient(0, y - 9, 0, y + 12);
+    cg.addColorStop(0, 'rgba(0,0,0,0.34)');
+    cg.addColorStop(0.28, lightSpine ? 'rgba(255,250,238,0.26)' : 'rgba(255,235,198,0.18)');
+    cg.addColorStop(0.55, 'rgba(0,0,0,0.06)');
+    cg.addColorStop(1, 'rgba(0,0,0,0.44)');
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, y - 9, W, 21);
+    drawFoilRule(y - 12, 1.8, 12, 0.72);
+    drawFoilRule(y + 12, 1.8, 12, 0.72);
+  };
+
+  // Ornate Victorian diamond filigree fleur-de-lis medallion
+  const drawMedallion = (cy, size = 26) => {
+    const cx = W / 2;
+    ctx.save();
+    ctx.strokeStyle = foilGrad;
+    ctx.fillStyle = foilGrad;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = lightSpine ? 0.65 : 0.78;
+
+    // Outer diamond
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - size);
+    ctx.lineTo(cx + size * 0.76, cy);
+    ctx.lineTo(cx, cy + size);
+    ctx.lineTo(cx - size * 0.76, cy);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Inner diamond + 4 cardinal trefoil dots
+    const inner = size * 0.44;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - inner);
+    ctx.lineTo(cx + inner * 0.76, cy);
+    ctx.lineTo(cx, cy + inner);
+    ctx.lineTo(cx - inner * 0.76, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    for (const [dx, dy] of [
+      [0, -size - 7],
+      [0, size + 7],
+      [-size * 0.76 - 6, 0],
+      [size * 0.76 + 6, 0],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(cx + dx, cy + dy, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  // Head & tail decorative gilt frames
+  drawFoilRule(24, 4, 10, 0.92);
+  drawFoilRule(34, 2, 14, 0.78);
+  drawFoilRule(H - 38, 2, 14, 0.78);
+  drawFoilRule(H - 28, 4, 10, 0.92);
+
+  // 5 British Museum raised spine hubs dividing the spine into heirloom panels
+  drawHub(188);
+  drawHub(392);
+  drawHub(544);
+  drawHub(696);
+  drawHub(830);
+
+  // Panel 1 (top): Ornate gold diamond filigree medallion
+  drawMedallion(106, 26);
+
+  // Panel 2 (hero title compartment): Roman numeral stacked above serif range (A–B)
   ctx.textAlign = 'center';
+  ctx.font = '500 34px Georgia, "Times New Roman", serif';
+  if (lightSpine) {
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillText(roman, W / 2, 258);
+    ctx.fillStyle = '#4e3920';
+    ctx.fillText(roman, W / 2, 256);
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillText(roman, W / 2, 258);
+    ctx.fillStyle = foilGrad;
+    ctx.fillText(roman, W / 2, 256);
+  }
 
-  // big range letters stacked: A – B
-  ctx.fillStyle = '#f9ecd6';
-  ctx.shadowColor = 'rgba(0,0,0,0.4)';
-  ctx.shadowBlur = 10;
-  ctx.font = '600 120px Georgia, serif';
-  ctx.fillText(label[0], W / 2, 210);
-  ctx.font = '600 60px Georgia, serif';
-  ctx.fillStyle = 'rgba(245,210,138,0.9)';
-  ctx.fillText('–', W / 2, 268);
-  ctx.font = '600 120px Georgia, serif';
-  ctx.fillStyle = '#f9ecd6';
-  ctx.fillText(letters[1], W / 2, 388);
-  ctx.shadowBlur = 0;
+  const rangeText = `${letters[0]}–${letters[1]}`;
+  ctx.font = '600 70px Georgia, "Times New Roman", serif';
+  if (lightSpine) {
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    ctx.fillText(rangeText, W / 2, 338);
+    ctx.fillStyle = '#312314';
+    ctx.fillText(rangeText, W / 2, 336);
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillText(rangeText, W / 2, 339);
+    ctx.fillStyle = foilGrad;
+    ctx.fillText(rangeText, W / 2, 336);
+  }
 
-  // title, rotated like a real spine (sized so the longer wordmark clears
-  // the big range letters above and the roman/term count below)
-  ctx.save();
-  ctx.translate(W / 2, H * 0.66);
-  ctx.rotate(Math.PI / 2);
-  ctx.font = '600 22px Georgia, serif';
-  ctx.fillStyle = 'rgba(249,236,214,0.85)';
-  ctx.fillText('TheAIDictionary', 0, 12);
-  ctx.restore();
+  // Panels 3, 4, 5: Ornate gilt medallions + subtle entry count in bottom panel
+  drawMedallion(468, 24);
+  drawMedallion(620, 24);
+  drawMedallion(756, 20);
 
-  ctx.font = '600 30px Georgia, serif';
-  ctx.fillStyle = 'rgba(245,210,138,0.85)';
-  ctx.fillText(roman, W / 2, H - 120);
-
-  ctx.font = 'italic 500 24px Georgia, serif';
-  ctx.fillStyle = 'rgba(249,236,214,0.6)';
-  ctx.fillText(`${count} ${count === 1 ? 'term' : 'terms'}`, W / 2, H - 86);
+  ctx.font = '600 15px Inter, system-ui, sans-serif';
+  ctx.fillStyle = lightSpine ? 'rgba(58,42,24,0.62)' : 'rgba(241,214,154,0.62)';
+  ctx.fillText(`${count} ${count === 1 ? 'ENTRY' : 'ENTRIES'}`, W / 2, 804);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

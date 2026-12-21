@@ -258,8 +258,25 @@ const CITATION_FIELDS = [
 ];
 
 export class ContributeForm {
-  constructor(root) {
+  constructor(root, { searchTerms = null, onPickTerm = null } = {}) {
     this.root = root;
+    this.searchTerms = searchTerms;
+    this.onPickTerm = onPickTerm;
+    this.mode = 'suggest';
+
+    this.tabs = [...root.querySelectorAll('[data-contribute-mode]')];
+    this.panels = {
+      suggest: root.querySelector('#contribute-panel-suggest'),
+      entry: root.querySelector('#contribute-panel-entry'),
+    };
+
+    // Quick "Suggest a missing term" form
+    this.suggestForm = root.querySelector('#suggest-term-form');
+    this.suggestInput = this.suggestForm?.elements?.term || null;
+    this.suggestMatch = root.querySelector('#suggest-term-match');
+    this.suggestStatus = root.querySelector('#suggest-term-status');
+
+    // Full "Write a full entry" form
     this.terms = root.querySelector('#contribute-terms');
     this.form = root.querySelector('#contribute-form');
     this.addButton = root.querySelector('#contribute-add');
@@ -271,19 +288,99 @@ export class ContributeForm {
   }
 
   _bind() {
-    this.addButton.addEventListener('click', () => this._addRow());
-    this.form.addEventListener('submit', (event) => {
+    for (const tab of this.tabs) {
+      tab.addEventListener('click', () => this.setMode(tab.dataset.contributeMode));
+    }
+
+    if (this.suggestInput && this.suggestMatch) {
+      this.suggestInput.addEventListener('input', () => this._checkExistingSuggestion());
+    }
+
+    if (this.suggestForm) {
+      this.suggestForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        this._submitSuggestion();
+      });
+    }
+
+    this.addButton?.addEventListener('click', () => this._addRow());
+    this.form?.addEventListener('submit', (event) => {
       event.preventDefault();
       this._submit();
     });
   }
 
-  async open() {
+  setMode(requested = 'suggest', { focus = true } = {}) {
+    const mode = requested === 'entry' ? 'entry' : 'suggest';
+    this.mode = mode;
+    for (const tab of this.tabs) {
+      const active = tab.dataset.contributeMode === mode;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    }
+    if (this.panels.suggest) this.panels.suggest.hidden = mode !== 'suggest';
+    if (this.panels.entry) this.panels.entry.hidden = mode !== 'entry';
+    if (mode === 'entry' && this.terms && !this.terms.children.length) {
+      this._addRow();
+    }
+    if (focus) {
+      if (mode === 'suggest') this.suggestInput?.focus();
+      else this.form?.querySelector('input[name="term"]')?.focus();
+    }
+  }
+
+  _checkExistingSuggestion() {
+    if (!this.suggestMatch || !this.suggestInput) return;
+    const query = this.suggestInput.value.trim();
+    this.suggestMatch.replaceChildren();
+    if (query.length < 3 || typeof this.searchTerms !== 'function') return;
+    const [hit] = this.searchTerms(query) || [];
+    if (!hit) return;
+    this.suggestMatch.append(document.createTextNode('Already on the shelf? '));
+    const btn = el('button', 'contribute-match-link', hit.term);
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      this.close();
+      this.onPickTerm?.(hit.slug);
+    });
+    this.suggestMatch.append(btn);
+  }
+
+  _submitSuggestion() {
+    if (!this.suggestForm || !this.suggestInput) return;
+    const name = this.suggestInput.value.trim();
+    if (!name) {
+      this.suggestInput.focus();
+      return;
+    }
+    const data = Object.fromEntries(new FormData(this.suggestForm));
+    const url = buildRequestUrl(data);
+    window.open(url, '_blank', 'noopener');
+    if (this.suggestStatus) {
+      this.suggestStatus.replaceChildren(
+        document.createTextNode('Opened a prefilled GitHub request in a new tab — '),
+        (() => {
+          const a = el('a', 'contribute-blank-issue', 'open link directly');
+          a.href = url;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          return a;
+        })(),
+        document.createTextNode('.')
+      );
+    }
+  }
+
+  async open({ mode = 'suggest', prefillTerm = '' } = {}) {
     this.root.classList.add('open');
     this.root.setAttribute('aria-hidden', 'false');
-    if (!this.terms.children.length) this._addRow();
+    if (prefillTerm && this.suggestInput) {
+      this.suggestInput.value = prefillTerm;
+      this._checkExistingSuggestion();
+    }
+    if (this.terms && !this.terms.children.length) this._addRow();
     this._loadSlugs();
-    this.form.querySelector('input[name="term"]')?.focus();
+    this.setMode(mode, { focus: true });
   }
 
   close() {
