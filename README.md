@@ -220,8 +220,8 @@ Netlify to the gitignored `.env` file, then run:
 
 ```dotenv
 LLM_API_KEY=your-provider-key
-LLM_BASE_URL=https://api.moonshot.ai/v1
-LLM_MODEL=kimi-k2.5
+LLM_BASE_URL=https://your-provider.example/v1
+LLM_MODEL=your-kimi-model-id
 ```
 
 ```sh

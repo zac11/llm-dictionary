@@ -190,16 +190,15 @@ test('getLlmConfig requires all runtime provider settings', () => {
 });
 
 test('completionOptions use Kimi instant or low-reasoning modes', () => {
-  assert.deepEqual(completionOptions('kimi-k2.5'), {
-    thinking: { type: 'disabled' },
-    temperature: 0.6,
-    top_p: 0.95,
-  });
-  assert.deepEqual(completionOptions('moonshotai/kimi-k2.6'), {
-    thinking: { type: 'disabled' },
-    temperature: 0.6,
-    top_p: 0.95,
-  });
+  for (const minorVersion of [5, 6]) {
+    for (const prefix of ['', 'moonshotai/']) {
+      assert.deepEqual(completionOptions(`${prefix}kimi-k2.${minorVersion}`), {
+        thinking: { type: 'disabled' },
+        temperature: 0.6,
+        top_p: 0.95,
+      });
+    }
+  }
   assert.deepEqual(completionOptions('kimi-k3'), { reasoning_effort: 'low' });
   assert.deepEqual(completionOptions('deepseek-flash'), { thinking: { type: 'disabled' } });
   assert.deepEqual(completionOptions('other-model'), {});
@@ -215,7 +214,7 @@ test('ask handler sends Kimi K2 in instant mode', async () => {
   let upstreamBody;
   process.env.LLM_API_KEY = 'test-key';
   process.env.LLM_BASE_URL = 'https://provider.example/v1';
-  process.env.LLM_MODEL = 'kimi-k2.5';
+  process.env.LLM_MODEL = 'kimi-k2.6';
   globalThis.fetch = async (_url, init) => {
     upstreamBody = JSON.parse(init.body);
     return new Response(JSON.stringify({
