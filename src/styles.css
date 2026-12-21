@@ -4610,27 +4610,57 @@ body[data-shelf-mode="grid"] .hint {
 
 
 /* ==========================================================================
-   Gallery Light Theme — Matching Visual 1 (Bookshelf) & Visual 2 (Reading Desk)
+   British Museum Grand Round Reading Room Theme (Option 1)
    ========================================================================== */
 body {
-  background: radial-gradient(1200px 760px at 50% 35%, #f8f6f1 0%, #f1ede4 58%, #e8e2d5 100%) fixed;
-  color: #1f1b16;
+  background:
+    radial-gradient(1100px 680px at 50% 42%, rgba(28, 19, 12, 0.14) 0%, rgba(14, 9, 6, 0.56) 72%, rgba(8, 5, 3, 0.84) 100%),
+    url('/reading-room-bg.jpg') center top / cover no-repeat fixed,
+    #140d08;
+  color: #f6efe2;
 }
 
-/* Floating white frosted-glass top command bar (Visual 1) */
+#scene-container.library-fallback {
+  background:
+    radial-gradient(900px 560px at 50% 45%, rgba(22, 15, 10, 0.12), rgba(10, 7, 4, 0.72) 85%),
+    url('/reading-room-bg.jpg') center top / cover no-repeat;
+}
+
+/* Floating smoked-oak museum glass top command bar (Option 1).
+   Keep transform and backdrop-filter OFF .topbar itself (paint the frosted glass
+   via ::before) so position:fixed descendants (mobile Explore drawer, mode-pills)
+   always use the viewport as their containing block instead of getting clipped. */
 .topbar {
   top: 16px;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  width: min(1120px, calc(100vw - 32px));
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  transform: none;
+  width: min(1160px, calc(100vw - 32px));
   padding: 10px 16px;
-  border-radius: 18px;
-  border: 1px solid rgba(31, 27, 22, 0.08);
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 10px 34px rgba(31, 24, 15, 0.07), 0 1px 2px rgba(31, 24, 15, 0.04);
-  backdrop-filter: blur(18px);
+  border-radius: 16px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   gap: 14px;
+}
+
+.topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  border: 1px solid rgba(222, 182, 108, 0.28);
+  background: linear-gradient(180deg, rgba(31, 22, 15, 0.82), rgba(20, 14, 9, 0.88));
+  box-shadow:
+    0 14px 38px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(246, 219, 158, 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  pointer-events: none;
 }
 
 .brand {
@@ -4639,355 +4669,486 @@ body {
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  color: #e6c276;
+  background: radial-gradient(circle at 50% 35%, rgba(230, 186, 102, 0.18), rgba(20, 14, 9, 0.65));
+  border: 1px solid rgba(222, 182, 108, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 180, 0.18), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.brand-crest {
+  position: absolute;
+  inset: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  color: #ddb464;
+}
+
+.brand-letter {
+  position: relative;
+  z-index: 1;
+  font-family: var(--serif);
+  font-weight: 700;
   font-size: 18px;
-  color: #f9f6f0;
-  background: linear-gradient(155deg, #27221d, #14110e);
-  box-shadow: 0 4px 12px rgba(20, 17, 14, 0.22);
+  line-height: 1;
+  color: #f3d796;
 }
 
 .brand-text h1 {
   font-size: 19px;
-  color: #1a1714;
+  color: #f7efe0;
   letter-spacing: -0.01em;
 }
 
 .brand-text p {
-  font-size: 10px;
-  color: #746b5f;
+  font-size: 9.5px;
+  color: #c5b190;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
 }
 
 .searchbox {
-  max-width: 460px;
+  max-width: 470px;
   margin: 0 auto;
 }
 
 .searchbox input {
-  background: #f4f1ea;
-  border: 1px solid rgba(31, 27, 22, 0.1);
+  background: rgba(255, 248, 234, 0.08);
+  border: 1px solid rgba(222, 182, 108, 0.22);
   border-radius: 999px;
-  color: #1f1b16;
+  color: #f8f1e4;
   padding: 9px 44px 9px 38px;
   font-size: 13.5px;
 }
 
 .searchbox input::placeholder {
-  color: #82786a;
+  color: #b7a487;
 }
 
 .searchbox input:focus {
-  background: #ffffff;
-  border-color: rgba(168, 123, 50, 0.55);
-  box-shadow: 0 0 0 3px rgba(184, 134, 59, 0.14);
+  background: rgba(255, 248, 234, 0.13);
+  border-color: rgba(232, 188, 106, 0.65);
+  box-shadow: 0 0 0 3px rgba(222, 178, 96, 0.18);
 }
 
 .searchbox-icon {
-  color: #7a7062;
+  color: #c4b08e;
 }
 
 .search-clear {
-  color: #6b6154;
+  color: #d6c4a6;
 }
 
 .search-kbd {
-  border-color: rgba(31, 27, 22, 0.12);
-  background: rgba(255, 255, 255, 0.85);
-  color: #746b5f;
+  border-color: rgba(222, 182, 108, 0.24);
+  background: rgba(255, 246, 224, 0.08);
+  color: #d3c09f;
 }
 
-/* Centered floating [ Shelf | Knowledge Map | Ask AI ] pill bar tucked under topbar */
+/* Centered floating smoked-oak [ Shelf | Knowledge Map | Ask AI ] pill bar */
 .mode-pills {
   position: fixed;
-  top: calc(100% + 10px);
+  top: calc(16px + var(--topbar-h, 62px) + 10px);
   left: 50%;
   transform: translateX(-50%);
+  z-index: 19;
   padding: 4px;
   border-radius: 999px;
-  border: 1px solid rgba(31, 27, 22, 0.09);
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 8px 26px rgba(31, 24, 15, 0.08);
-  backdrop-filter: blur(14px);
+  border: 1px solid rgba(222, 182, 108, 0.28);
+  background: rgba(24, 17, 11, 0.84);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(246, 219, 158, 0.12);
+  backdrop-filter: blur(16px);
   gap: 3px;
 }
 
 .mode-pill {
   padding: 6px 15px;
-  color: #635a4e;
+  color: #cbb99b;
   font-size: 12.5px;
 }
 
+.mode-pill-mobile {
+  display: none;
+}
+
 .mode-pill:hover {
-  color: #1f1b16;
-  background: rgba(31, 27, 22, 0.04);
+  color: #fff8eb;
+  background: rgba(255, 244, 218, 0.07);
 }
 
 .mode-pill.active {
-  background: #f5ebd4;
-  color: #7a5218;
-  box-shadow: inset 0 0 0 1px rgba(184, 134, 59, 0.28);
+  background: linear-gradient(180deg, rgba(224, 178, 98, 0.26), rgba(186, 138, 62, 0.18));
+  color: #fae1a4;
+  box-shadow:
+    inset 0 0 0 1px rgba(232, 188, 106, 0.42),
+    0 2px 10px rgba(224, 178, 98, 0.18);
 }
 
 .explore-toggle,
 .collections-toggle {
-  border: 1px solid rgba(31, 27, 22, 0.12);
-  background: #f7f4ee;
-  color: #2b251e;
+  border: 1px solid rgba(222, 182, 108, 0.28);
+  background: rgba(255, 246, 226, 0.07);
+  color: #f3e9d6;
   border-radius: 999px;
-  padding: 7px 13px;
+  padding: 7px 14px;
   font-size: 12.5px;
+  white-space: nowrap;
 }
 
 .explore-toggle:hover,
-.collections-toggle:hover {
-  background: #ffffff;
-  border-color: rgba(168, 123, 50, 0.45);
-  color: #1a1714;
+.explore-toggle:focus-visible,
+.explore-toggle[aria-expanded='true'],
+.collections-toggle:hover,
+.collections-toggle:focus-visible,
+.collections-toggle[aria-expanded='true'] {
+  background: rgba(226, 180, 98, 0.18);
+  border-color: rgba(236, 194, 114, 0.62);
+  color: #fff9ed;
+}
+
+.explore-toggle .icon,
+.collections-toggle .icon {
+  color: #e4bc6f;
 }
 
 .explore-menu,
 .collections-menu {
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(31, 27, 22, 0.1);
-  color: #1f1b16;
-  box-shadow: 0 18px 48px rgba(31, 24, 15, 0.14);
+  background: rgba(24, 17, 12, 0.96);
+  border: 1px solid rgba(222, 182, 108, 0.28);
+  color: #f6efe2;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
 }
 
-.explore-menu-heading {
-  color: #8a5a1c;
+.explore-menu-heading,
+.explore-menu-group {
+  color: #e4bc6f;
+}
+
+.explore-menu-item + .explore-menu-group {
+  border-top-color: rgba(222, 182, 108, 0.14);
 }
 
 .explore-menu-item {
-  color: #1f1b16;
+  color: #f6efe2;
+}
+
+.explore-menu-label {
+  color: #f8f1e4;
+  font-weight: 600;
 }
 
 .explore-menu-item:hover,
 .explore-menu-item:focus-visible {
-  background: #f5f1e8;
+  background: rgba(226, 180, 98, 0.14);
+  color: #ffffff;
 }
 
 .explore-menu-desc {
-  color: #746b5f;
+  color: #bfae93;
 }
 
-/* Search results dropdown in light gallery theme */
+.explore-menu-icon {
+  border-color: rgba(222, 182, 108, 0.28);
+  background: rgba(222, 182, 108, 0.1);
+  color: #e7c072;
+}
+
+.explore-menu-item:hover .explore-menu-icon,
+.explore-menu-item:focus-visible .explore-menu-icon {
+  border-color: #e7c072;
+  background: rgba(222, 182, 108, 0.2);
+}
+
+.explore-menu-head {
+  color: #f8f1e4;
+  border-bottom: 1px solid rgba(222, 182, 108, 0.16);
+  margin-bottom: 6px;
+}
+
+.explore-menu-close {
+  border-color: rgba(222, 182, 108, 0.26);
+  background: rgba(255, 248, 232, 0.08);
+  color: #e9d9bd;
+}
+
+.explore-menu-close:hover,
+.explore-menu-close:focus-visible {
+  background: #e4bc6f;
+  border-color: #e4bc6f;
+  color: #1c1309;
+}
+
+.collections-all-item {
+  border-top-color: rgba(222, 182, 108, 0.16);
+}
+
+/* Search results dropdown in British Museum smoked-oak theme */
 .results {
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(31, 27, 22, 0.1);
-  color: #1f1b16;
-  box-shadow: 0 22px 54px rgba(31, 24, 15, 0.16);
+  background: rgba(23, 17, 11, 0.96);
+  border: 1px solid rgba(222, 182, 108, 0.28);
+  color: #f6efe2;
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.65);
 }
 
 .result-item {
-  color: #1f1b16;
+  color: #f6efe2;
 }
 
-.result-item:hover {
-  background: #f6f2e9;
+.result-item:hover,
+.result-item:focus-visible {
+  background: rgba(226, 180, 98, 0.13);
 }
 
-.ri-meta,
+.ri-meta {
+  color: #e5be72;
+}
+
 .ri-excerpt,
 .results-empty {
-  color: #6b6154;
+  color: #bfae93;
 }
 
-/* Light frosted-glass Hover-Peek VolumeCard popover (Visual 1) */
+/* Dark Museum Smoked-Glass Hover-Peek VolumeCard popover (Option 1) */
 .volume-card {
-  border: 1px solid rgba(31, 27, 22, 0.1);
+  border: 1px solid rgba(222, 182, 108, 0.36);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #1f1b16;
-  box-shadow: 0 16px 40px rgba(31, 24, 15, 0.15), 0 1px 2px rgba(31, 24, 15, 0.06);
+  background: linear-gradient(180deg, rgba(31, 23, 15, 0.94), rgba(19, 14, 9, 0.95));
+  color: #f6efe2;
+  box-shadow:
+    0 22px 52px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(246, 219, 158, 0.16);
   backdrop-filter: blur(16px);
 }
 
 .volume-card-kicker {
-  color: #8a5a1c;
+  color: #e6bf72;
 }
 
 .volume-card-title {
-  color: #1a1714;
+  color: #fbf4e6;
 }
 
 .volume-card-samples {
-  border-top-color: rgba(31, 27, 22, 0.08);
-  color: #544b40;
+  border-top-color: rgba(222, 182, 108, 0.18);
+  color: #d6c5aa;
 }
 
 .volume-card-open {
-  border: 1px solid rgba(31, 27, 22, 0.14);
-  background: #f4f1ea;
-  color: #1f1b16;
+  border: 1px solid rgba(238, 198, 120, 0.52);
+  background: linear-gradient(135deg, #c69a50, #9d7330);
+  color: #191107;
+  font-weight: 700;
 }
 
 .volume-card-open:hover,
 .volume-card-open:focus-visible {
-  background: #1f1b16;
-  border-color: #1f1b16;
-  color: #ffffff;
+  background: linear-gradient(135deg, #dab062, #b4863c);
+  border-color: #f4d692;
+  color: #140d05;
 }
 
-/* Bottom subtle gallery caption + sleek light-mode 3D | List | Grid switcher */
+/* Bottom subtle Reading Room caption + smoked-glass A–Z rail & 3D | List | Grid switcher */
 .hint {
   left: 24px;
   right: auto;
   bottom: 20px;
   transform: none;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  color: #7c7366;
-  font: 500 12px var(--sans);
+  padding: 5px 11px;
+  border: 1px solid rgba(222, 182, 108, 0.2);
+  border-radius: 999px;
+  background: rgba(20, 14, 9, 0.72);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(10px);
+  color: #d3c2a6;
+  font: 500 11.5px var(--sans);
 }
 
 .hint-dot {
-  background: #b8863b;
-  box-shadow: none;
+  background: #e5be72;
+  box-shadow: 0 0 8px rgba(229, 190, 114, 0.55);
 }
 
 .letter-nav {
   bottom: 16px;
-  border: 1px solid rgba(31, 27, 22, 0.09);
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 8px 24px rgba(31, 24, 15, 0.07);
-  backdrop-filter: blur(12px);
+  border: 1px solid rgba(222, 182, 108, 0.28);
+  background: rgba(22, 16, 11, 0.86);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(246, 219, 158, 0.12);
+  backdrop-filter: blur(14px);
 }
 
 .letter-nav button {
-  color: #5a5146;
+  color: #d4c3a6;
 }
 
 .letter-nav button:hover {
-  color: #1a1714;
-  background: rgba(31, 27, 22, 0.06);
+  color: #fff8eb;
+  background: rgba(226, 180, 98, 0.14);
 }
 
 .letter-nav button.active {
-  background: #1f1b16;
-  color: #f9f6f0;
+  background: linear-gradient(135deg, #d7ab5d, #b1833a);
+  color: #1a1107;
+  font-weight: 700;
 }
 
 .view-switcher {
   right: 24px;
   bottom: 16px;
-  border: 1px solid rgba(31, 27, 22, 0.1);
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 8px 24px rgba(31, 24, 15, 0.08);
+  border: 1px solid rgba(222, 182, 108, 0.28);
+  background: rgba(22, 16, 11, 0.88);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(246, 219, 158, 0.12);
 }
 
 .view-switch-btn {
-  color: #6b6154;
+  color: #c5b396;
 }
 
 .view-switch-btn:hover:not(:disabled) {
-  color: #1a1714;
+  color: #fff8eb;
 }
 
 .view-switch-btn.active {
-  background: #ffffff;
-  color: #1a1714;
-  box-shadow: 0 2px 6px rgba(31, 24, 15, 0.1), inset 0 0 0 1px rgba(31, 27, 22, 0.08);
+  background: rgba(226, 180, 98, 0.24);
+  color: #fae1a4;
+  box-shadow: inset 0 0 0 1px rgba(232, 188, 106, 0.42);
 }
 
-/* Light Gallery Grid / List Index View */
+/* British Museum Dark-Oak Grid / List Index View */
 .archive-index {
   inset: 0;
-  padding: 132px clamp(18px, 4vw, 56px) 92px;
-  background: radial-gradient(1200px 760px at 50% 20%, #f8f6f1 0%, #f1ede4 60%, #e8e2d5 100%);
+  padding: calc(16px + var(--topbar-h, 62px) + 64px) clamp(18px, 4vw, 56px) 112px;
+  background:
+    linear-gradient(180deg, rgba(16, 11, 7, 0.86) 0%, rgba(18, 12, 8, 0.92) 55%, rgba(12, 8, 5, 0.96) 100%),
+    url('/reading-room-bg.jpg') center top / cover no-repeat fixed;
 }
 
 .archive-index-head h2 {
-  color: #1a1714;
+  color: #f8f1e4;
 }
 
 .archive-index-head p {
-  color: #6b6154;
+  color: #c7b598;
 }
 
 .index-volume-card {
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(31, 27, 22, 0.09);
+  background: rgba(28, 20, 14, 0.88);
+  border: 1px solid rgba(222, 182, 108, 0.2);
   border-left: 4px solid var(--volume-accent);
-  box-shadow: 0 8px 24px rgba(31, 24, 15, 0.05);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(10px);
 }
 
 .index-volume-card:hover {
-  background: #ffffff;
-  box-shadow: 0 14px 32px rgba(31, 24, 15, 0.09);
+  background: rgba(36, 26, 18, 0.95);
+  border-color: rgba(226, 184, 108, 0.44);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
 }
 
 .index-volume-badge {
-  color: #1a1714;
+  color: #f8f0e2;
 }
 
 .index-volume-count {
-  color: #7c7366;
+  color: #c2b093;
 }
 
 .index-term-chip {
-  border-color: rgba(31, 27, 22, 0.1);
-  background: #f5f2eb;
-  color: #2b251e;
+  border-color: rgba(222, 182, 108, 0.2);
+  background: rgba(255, 246, 224, 0.06);
+  color: #f0e6d2;
 }
 
 .index-term-chip:hover {
-  background: #efe6d4;
-  border-color: rgba(168, 123, 50, 0.5);
+  background: rgba(226, 180, 98, 0.2);
+  border-color: rgba(232, 188, 106, 0.55);
+  color: #ffffff;
 }
 
 .index-volume-open {
-  border-color: rgba(31, 27, 22, 0.14);
-  background: #1f1b16;
-  color: #f9f6f0;
+  border-color: rgba(232, 188, 106, 0.42);
+  background: linear-gradient(135deg, #c69a50, #9d7330);
+  color: #191107;
+  font-weight: 700;
 }
 
 .index-volume-open:hover {
-  background: #362f27;
+  background: linear-gradient(135deg, #dab062, #b4863c);
+  color: #140d05;
 }
 
-/* Light Welcome Modal */
+/* British Museum Welcome Modal */
 .archive-backdrop {
-  background: rgba(236, 230, 218, 0.72);
+  background: rgba(10, 7, 4, 0.68);
   backdrop-filter: blur(8px);
 }
 
 .archive-card {
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(31, 27, 22, 0.1);
-  color: #1f1b16;
-  box-shadow: 0 28px 80px rgba(31, 24, 15, 0.16);
+  background: linear-gradient(165deg, rgba(32, 23, 15, 0.97), rgba(19, 13, 9, 0.98));
+  border: 1px solid rgba(222, 182, 108, 0.34);
+  color: #f6efe2;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.72);
 }
 
 .archive-headline {
-  color: #1a1714;
+  color: #fbf4e6;
 }
 
 .archive-count,
 .archive-value,
 .archive-daily-def {
-  color: #5c5347;
+  color: #cbb99c;
+}
+
+.archive-daily {
+  background: rgba(222, 182, 108, 0.12);
+  border-left-color: #e4bc6f;
+}
+
+.archive-daily-kicker {
+  color: #e6bf72;
+}
+
+.archive-daily-term {
+  color: #fbf4e6;
 }
 
 .archive-close {
-  color: #6b6154;
-  border-color: rgba(31, 27, 22, 0.12);
+  color: #d6c4a6;
+  border-color: rgba(222, 182, 108, 0.28);
+  background: rgba(255, 246, 224, 0.08);
+}
+
+.archive-close:hover,
+.archive-close:focus-visible {
+  background: #e4bc6f;
+  border-color: #e4bc6f;
+  color: #1a1107;
 }
 
 .archive-btn {
-  background: #f4f1ea;
-  border-color: rgba(31, 27, 22, 0.12);
-  color: #1f1b16;
+  background: rgba(255, 246, 224, 0.07);
+  border-color: rgba(222, 182, 108, 0.24);
+  color: #f4ebd8;
+}
+
+.archive-btn:hover,
+.archive-btn:focus-visible {
+  background: rgba(222, 182, 108, 0.18);
+  border-color: #e6bf72;
 }
 
 .archive-primary {
-  background: #1f1b16;
-  color: #ffffff;
+  background: linear-gradient(135deg, #d7ab5d, #b08239);
+  color: #191107;
 }
 
 /* ==========================================================================
@@ -5065,17 +5226,31 @@ body {
   color: #746b5f;
 }
 
-.spread-close {
-  background: rgba(255, 255, 255, 0.94);
-  border-color: rgba(31, 27, 22, 0.14);
-  color: #4a4137;
-  box-shadow: 0 6px 18px rgba(31, 24, 15, 0.12);
+.spread-header-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
-.spread-close:hover {
+.spread-close {
+  position: static;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: #f5f2eb;
+  border-color: rgba(31, 27, 22, 0.14);
+  color: #3a3228;
+  box-shadow: none;
+}
+
+.spread-close:hover,
+.spread-close:focus-visible {
   background: #1f1b16;
   color: #ffffff;
   border-color: #1f1b16;
+  outline: none;
 }
 
 /* Crisp hardcover open book resting on the sunlit oak desk */
@@ -5106,6 +5281,26 @@ body {
   background: rgba(255, 255, 255, 0.84);
   border: 1px solid rgba(31, 27, 22, 0.09);
   box-shadow: 0 4px 16px rgba(58, 40, 18, 0.05);
+}
+
+.desk-glance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 4px 0 10px;
+}
+
+.desk-glance-grid dt {
+  font: 700 10px var(--sans);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8a5a1c;
+}
+
+.desk-glance-grid dd {
+  margin: 2px 0 0;
+  font: 600 13px/1.35 var(--sans);
+  color: #2b1f14;
 }
 
 .spread-foot {
@@ -5145,7 +5340,528 @@ body {
   border-color: #b79bff;
 }
 
-/* Site visitor footer in light gallery theme */
-.site-foot {
-  color: #7c7366;
+.spread-action.pg-map {
+  background: #edf3fc;
+  color: #1e428a;
+  border-color: rgba(45, 89, 168, 0.28);
 }
+
+.spread-action.pg-map:hover:not(:disabled),
+.spread-action.pg-map:focus-visible:not(:disabled) {
+  background: #1e428a;
+  color: #ffffff;
+  border-color: #1e428a;
+}
+
+.spread-action.pg-map:disabled {
+  opacity: 0.45;
+  color: #3e5b91;
+}
+
+/* Ensure hidden breadcrumb parts and volume filter are never painted on page views */
+.crumb-btn[hidden],
+.crumb-sep[hidden],
+.crumb-current[hidden],
+.spread-filter-wrap[hidden] {
+  display: none !important;
+}
+
+/* Shift the open Reading Desk cleanly aside when Ask AI docks on wide screens */
+@media (min-width: 1180px) {
+  body.ask-open .book-spread.open .spread-book {
+    width: min(920px, calc(100vw - 484px));
+    transform: translateX(-224px);
+  }
+  body.reading.ask-open .ask-backdrop {
+    background: rgba(31, 24, 15, 0.14);
+    backdrop-filter: none;
+  }
+}
+
+/* British Museum smoked-oak & antique-brass theme for Contribute, Feedback, and Help modals */
+.nowrap {
+  white-space: nowrap;
+}
+
+.help-backdrop,
+.feedback-backdrop,
+.contribute-backdrop {
+  background: rgba(8, 5, 3, 0.72);
+  backdrop-filter: blur(7px);
+}
+
+.help-card,
+.feedback-card,
+.contribute-card {
+  background: linear-gradient(165deg, rgba(31, 22, 15, 0.98), rgba(19, 13, 9, 0.99));
+  border: 1px solid rgba(222, 182, 108, 0.34);
+  color: #f6efe2;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.74);
+}
+
+.help-card h2,
+.feedback-card h2,
+.contribute-card h2 {
+  color: #fbf4e6;
+  padding-right: 40px;
+}
+
+.help-card .graph-eyebrow,
+.feedback-card .graph-eyebrow,
+.contribute-card .graph-eyebrow {
+  color: #e6bf72;
+}
+
+.help-card ul,
+.feedback-intro,
+.feedback-note,
+.contribute-intro,
+.contribute-panel-note,
+.contribute-review-note {
+  color: #cbb99c;
+}
+
+.help-card strong {
+  color: #fbf4e6;
+}
+
+.help-card code,
+.contribute-panel-note code {
+  color: #f6dc9c;
+  background: rgba(222, 182, 108, 0.16);
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 0.92em;
+}
+
+.help-foot {
+  color: #b7a487;
+}
+
+.entry-close {
+  border: 1px solid rgba(222, 182, 108, 0.28);
+  background: rgba(255, 246, 224, 0.08);
+  color: #e9d9bd;
+}
+
+.entry-close:hover,
+.entry-close:focus-visible {
+  background: #e4bc6f;
+  border-color: #e4bc6f;
+  color: #191107;
+  outline: none;
+}
+
+.feedback-form label,
+.contribute-label,
+.contribute-citation summary {
+  color: #dccbb0;
+}
+
+.feedback-form input,
+.feedback-form textarea,
+.contribute-label input,
+.contribute-label select,
+.contribute-label textarea {
+  border-color: rgba(222, 182, 108, 0.24);
+  background: rgba(255, 248, 232, 0.06);
+  color: #f8f1e4;
+}
+
+.feedback-form input:focus,
+.feedback-form textarea:focus,
+.contribute-label input:focus,
+.contribute-label select:focus,
+.contribute-label textarea:focus {
+  background: rgba(255, 248, 232, 0.11);
+  border-color: #e6bf72;
+  box-shadow: 0 0 0 3px rgba(222, 182, 108, 0.2);
+}
+
+.feedback-note a,
+.contribute-blank-issue {
+  color: #e8c274;
+  font-weight: 600;
+}
+
+.feedback-submit,
+.contribute-submit {
+  background: linear-gradient(135deg, #d7ab5d, #b08239);
+  color: #191107;
+  font-weight: 700;
+}
+
+.feedback-submit:hover,
+.feedback-submit:focus-visible,
+.contribute-submit:hover,
+.contribute-submit:focus-visible {
+  background: linear-gradient(135deg, #e5bc6e, #c19244);
+  filter: none;
+}
+
+/* Unified Contribute modal: Suggest missing term + Write full entry tabs */
+.contribute-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 14px 0 12px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 246, 224, 0.06);
+  border: 1px solid rgba(222, 182, 108, 0.2);
+}
+
+.contribute-tab {
+  border: 0;
+  border-radius: 9px;
+  padding: 9px 12px;
+  background: transparent;
+  color: #c5b396;
+  font: 600 12.5px var(--sans);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.contribute-tab:hover {
+  color: #fbf4e6;
+}
+
+.contribute-tab.active {
+  background: linear-gradient(135deg, #d7ab5d, #b08239);
+  color: #191107;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
+}
+
+.contribute-panel[hidden] {
+  display: none;
+}
+
+.contribute-panel-note {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.contribute-match {
+  margin: -4px 0 2px;
+  min-height: 1.2em;
+  font-size: 12px;
+  color: #cbb99c;
+}
+
+.contribute-match-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #f2cf84;
+  font: 600 12px var(--sans);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.contribute-term {
+  border-color: rgba(222, 182, 108, 0.2);
+  background: rgba(255, 248, 232, 0.03);
+}
+
+.contribute-term legend,
+.contribute-term-title {
+  color: #e6bf72;
+}
+
+.contribute-help {
+  color: #b7a487;
+}
+
+.contribute-add {
+  border-color: rgba(222, 182, 108, 0.3);
+  color: #f0e6d2;
+}
+
+.contribute-add:hover,
+.contribute-add:focus-visible {
+  border-color: #e6bf72;
+  color: #ffffff;
+  background: rgba(222, 182, 108, 0.12);
+}
+
+.contribute-status {
+  color: #f2cf84;
+}
+
+.contribute-problems {
+  color: #f3a198;
+}
+
+.contribute-file {
+  border-color: rgba(222, 182, 108, 0.22);
+  background: rgba(15, 10, 7, 0.72);
+}
+
+.contribute-file-head {
+  background: rgba(255, 246, 224, 0.06);
+  border-bottom-color: rgba(222, 182, 108, 0.16);
+}
+
+.contribute-file-path {
+  color: #f2cf84;
+}
+
+.contribute-copy {
+  border-color: rgba(222, 182, 108, 0.28);
+  background: rgba(255, 246, 224, 0.08);
+  color: #f6efe2;
+}
+
+.contribute-json {
+  background: rgba(10, 7, 4, 0.65);
+  color: #f3e9d6;
+}
+
+/* Ensure enough bottom clearance in desktop List & Grid views above floating rail */
+.archive-index {
+  padding: calc(16px + var(--topbar-h, 62px) + 64px) clamp(18px, 4vw, 56px) 112px;
+}
+
+/* Site visitor footer in British Museum theme */
+.site-foot {
+  color: #c5b396;
+}
+
+/* ==========================================================================
+   Responsive Mobile & Tablet Overrides (British Museum Theme)
+   ========================================================================== */
+@media (max-width: 860px) {
+  .topbar {
+    top: 10px;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    transform: none;
+    width: calc(100vw - 20px);
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 16px;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .topbar::before {
+    background: linear-gradient(180deg, rgba(28, 20, 14, 0.92), rgba(18, 13, 9, 0.95));
+  }
+
+  .collections-nav {
+    display: none;
+  }
+
+  /* Compact single-row mode pill bar tucked right below the mobile topbar */
+  .mode-pills {
+    display: inline-flex;
+    top: calc(10px + var(--topbar-h, 102px) + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 20px);
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .mode-pill {
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+
+  .mode-pill-mobile {
+    display: inline-flex;
+  }
+
+  body.reading .mode-pills {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Full-height mobile Explore drawer — sits cleanly above mode-pills & topbar */
+  .explore-nav {
+    z-index: 62;
+  }
+
+  .explore-menu {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    width: min(340px, 88vw);
+    z-index: 64;
+    border-radius: 22px 0 0 22px;
+    background: #1a130d;
+    backdrop-filter: none;
+    color: #f6efe2;
+  }
+
+  body.explore-open .topbar > .mode-pills,
+  body.explore-open .mode-pills {
+    opacity: 0 !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .explore-menu-head {
+    display: flex;
+  }
+
+  /* Mobile 3D British Museum shelf floats cleanly over the full Reading Room dome backdrop */
+  #scene-container {
+    top: calc(10px + var(--topbar-h, 102px) + 46px);
+    height: 50vh;
+    min-height: 296px;
+  }
+
+  #scene-container::after {
+    display: none;
+  }
+
+  .hint {
+    top: calc(10px + var(--topbar-h, 102px) + 46px + max(50vh, 296px) + 10px);
+    bottom: auto;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    text-align: center;
+  }
+
+  /* Separate vertical tiers for bottom controls so #view-switcher NEVER overlaps #letter-nav */
+  .letter-nav {
+    left: 12px;
+    right: 12px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    transform: none;
+    max-width: none;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .view-switcher {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .archive-index {
+    padding: calc(10px + var(--topbar-h, 102px) + 56px) 14px calc(136px + env(safe-area-inset-bottom));
+  }
+
+  /* Mobile Reading Desk: full-width sheet, clean non-overlapping header & footer */
+  .spread-book {
+    width: 100%;
+  }
+
+  .spread-header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .spread-breadcrumbs {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .spread-header-tools {
+    display: contents;
+  }
+
+  .spread-close {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .spread-filter-wrap {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex: none;
+    width: 100%;
+  }
+
+  .spread-book.mode-entry .page-left {
+    padding-top: 24px;
+  }
+
+  .page-left {
+    background: #fdfcf9;
+    box-shadow: inset 0 -16px 24px -18px rgba(72, 52, 26, 0.22);
+  }
+
+  .page-right {
+    background: #faf8f3;
+    box-shadow: inset 0 16px 24px -18px rgba(72, 52, 26, 0.22);
+  }
+
+  .spread-foot {
+    padding: 6px 8px;
+    margin-top: 8px;
+  }
+
+  .results {
+    top: calc(10px + var(--topbar-h, 102px) + 6px);
+  }
+}
+
+@media (max-width: 640px) {
+  /* Stack List-view volume cards vertically on phones so badge + chips have full width */
+  .archive-index-list .index-volume-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .archive-index-list .index-volume-top {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .archive-index-list .index-volume-open {
+    align-self: flex-end;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .brand-text h1 {
+    font-size: 18px;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+  }
+
+  .mode-pill {
+    padding: 6px 9px;
+    font-size: 11.5px;
+  }
+
+  .contribute-card,
+  .feedback-card,
+  .help-card {
+    padding: 22px 16px;
+  }
+
+  .contribute-tab {
+    padding: 8px 8px;
+    font-size: 12px;
+  }
+
+  .desk-glance-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

@@ -85,7 +85,13 @@
     <!-- Top chrome: unified floating glassmorphism command bar -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark">A</span>
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="brand-crest" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M11 30C6.5 26 5.5 18.5 8.5 12.5M29 30C33.5 26 34.5 18.5 31.5 12.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity="0.85"/>
+            <path d="M7.5 16.5L10.5 18M6.8 21.5L10 22M8.2 26L11.2 25.5M32.5 16.5L29.5 18M33.2 21.5L30 22M31.8 26L28.8 25.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" opacity="0.8"/>
+          </svg>
+          <span class="brand-letter">A</span>
+        </span>
         <div class="brand-text">
           <h1>TheAIDictionary</h1>
           <p>The AI Encyclopaedia</p>
@@ -118,10 +124,11 @@
         <button type="button" class="mode-pill active" data-mode="shelf" aria-pressed="true">Shelf</button>
         <button type="button" class="mode-pill" data-mode="map" aria-pressed="false">Knowledge Map</button>
         <button type="button" class="mode-pill" data-mode="ask" aria-pressed="false">Ask AI</button>
+        <button type="button" class="mode-pill mode-pill-mobile" data-mode="paths" aria-pressed="false">Paths</button>
       </nav>
       <div class="collections-nav" id="collections-nav">
         <button id="collections-toggle" class="explore-toggle collections-toggle" type="button" aria-haspopup="menu" aria-expanded="false">
-          <span>Collections</span>
+          <span>Learning Paths</span>
           <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="collections-menu" class="explore-menu collections-menu" role="menu" hidden></div>
@@ -212,25 +219,27 @@
               <svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
               <span>Return to Shelf</span>
             </button>
-            <span class="crumb-sep" aria-hidden="true">•</span>
+            <span class="crumb-sep" id="spread-crumb-sep-vol" aria-hidden="true">•</span>
             <button type="button" class="crumb-btn crumb-volume" id="spread-crumb-volume" hidden></button>
             <span class="crumb-sep" id="spread-crumb-sep-term" aria-hidden="true" hidden>•</span>
             <span class="crumb-current" id="spread-crumb-term" hidden></span>
           </nav>
-          <div class="spread-filter-wrap" id="spread-filter-wrap" hidden>
-            <input
-              id="spread-volume-filter"
-              class="spread-volume-filter"
-              type="search"
-              placeholder="Filter in volume…"
-              autocomplete="off"
-              spellcheck="false"
-              aria-label="Filter terms in current volume"
-            />
-            <div id="spread-filter-results" class="spread-filter-results" role="listbox" hidden></div>
+          <div class="spread-header-tools">
+            <div class="spread-filter-wrap" id="spread-filter-wrap" hidden>
+              <input
+                id="spread-volume-filter"
+                class="spread-volume-filter"
+                type="search"
+                placeholder="Filter in volume…"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Filter terms in current volume"
+              />
+              <div id="spread-filter-results" class="spread-filter-results" role="listbox" hidden></div>
+            </div>
+            <button class="spread-close" id="spread-close" type="button" aria-label="Close book"><svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
           </div>
         </div>
-        <button class="spread-close" id="spread-close" aria-label="Close book"><svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         <div class="spread-pages">
           <section class="page page-left" id="page-left"></section>
           <div class="spread-crease" aria-hidden="true"></div>
@@ -283,7 +292,7 @@
           <li><strong>Put it back</strong> — press Esc or the close button and the book closes and returns to its shelf.</li>
         </ul>
         <p class="help-foot">
-          Words live as JSON files inside the <code>dictionary/</code> folder grouped A–B, C–D, … Y–Z.
+          Words live as JSON files inside the <code>dictionary/</code> folder grouped <span class="nowrap">A–B</span>, <span class="nowrap">C–D</span>, … <span class="nowrap">Y–Z</span>.
         </p>
       </div>
     </div>
@@ -312,16 +321,66 @@
       <div class="contribute-backdrop" id="contribute-backdrop"></div>
       <div class="contribute-card" role="dialog" aria-modal="true" aria-labelledby="contribute-title">
         <button class="entry-close" id="contribute-close" type="button" aria-label="Close contribute form"><svg class="icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-        <p class="graph-eyebrow">Grow the encyclopaedia</p>
-        <h2 id="contribute-title">Add a term</h2>
-        <p class="contribute-intro">Submit one term or several. Your submission opens as a prefilled GitHub issue — the maintainer reviews it, merges it, and the terms go live on the next deploy.</p>
-        <form class="contribute-form" id="contribute-form" autocomplete="off">
-          <div id="contribute-terms" class="contribute-terms"></div>
-          <button id="contribute-add" class="contribute-add" type="button">+ Add another term</button>
-          <button class="contribute-submit" type="submit">Review &amp; submit</button>
-        </form>
-        <p id="contribute-status" class="contribute-status" role="status" aria-live="polite"></p>
-        <div id="contribute-review" class="contribute-review" hidden></div>
+        <p class="graph-eyebrow">Community · Grow the encyclopaedia</p>
+        <h2 id="contribute-title">Contribute to the archive</h2>
+        <p class="contribute-intro">Suggest a missing term in seconds, or write a full cited entry ready for review — both open as prefilled GitHub issues.</p>
+
+        <div class="contribute-tabs" role="tablist" aria-label="Contribution mode">
+          <button
+            type="button"
+            role="tab"
+            id="contribute-tab-suggest"
+            class="contribute-tab active"
+            data-contribute-mode="suggest"
+            aria-selected="true"
+            aria-controls="contribute-panel-suggest"
+          >Suggest a missing term</button>
+          <button
+            type="button"
+            role="tab"
+            id="contribute-tab-entry"
+            class="contribute-tab"
+            data-contribute-mode="entry"
+            aria-selected="false"
+            aria-controls="contribute-panel-entry"
+          >Write a full entry</button>
+        </div>
+
+        <div id="contribute-panel-suggest" class="contribute-panel" role="tabpanel" aria-labelledby="contribute-tab-suggest">
+          <p class="contribute-panel-note">Spot something missing? Name the term and optionally link a source — maintainers or contributors pick it up from the <code>term-request</code> queue.</p>
+          <form class="contribute-form" id="suggest-term-form" autocomplete="off">
+            <label class="contribute-label">
+              <span>Term name *</span>
+              <input name="term" required maxlength="120" placeholder="e.g. Speculative Decoding" />
+            </label>
+            <p id="suggest-term-match" class="contribute-match" role="status" aria-live="polite"></p>
+            <label class="contribute-label">
+              <span>Why it belongs (optional)</span>
+              <textarea name="reason" rows="3" maxlength="800" placeholder="Where it comes up in AI/ML and why readers would look it up…"></textarea>
+            </label>
+            <label class="contribute-label">
+              <span>A good source URL (optional)</span>
+              <input name="source" type="url" placeholder="https://arxiv.org/abs/…" />
+            </label>
+            <label class="contribute-label">
+              <span>Your name or @github handle (optional)</span>
+              <input name="requester" maxlength="80" placeholder="@octocat" />
+            </label>
+            <button class="contribute-submit" type="submit">Suggest term on GitHub</button>
+          </form>
+          <p id="suggest-term-status" class="contribute-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div id="contribute-panel-entry" class="contribute-panel" role="tabpanel" aria-labelledby="contribute-tab-entry" hidden>
+          <p class="contribute-panel-note">Ready to draft the entry yourself? Submit 1–5 structured entries with schema validation and contributor credit.</p>
+          <form class="contribute-form" id="contribute-form" autocomplete="off">
+            <div id="contribute-terms" class="contribute-terms"></div>
+            <button id="contribute-add" class="contribute-add" type="button">+ Add another term</button>
+            <button class="contribute-submit" type="submit">Review &amp; submit entry</button>
+          </form>
+          <p id="contribute-status" class="contribute-status" role="status" aria-live="polite"></p>
+          <div id="contribute-review" class="contribute-review" hidden></div>
+        </div>
       </div>
     </div>
 

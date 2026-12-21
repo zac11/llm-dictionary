@@ -392,7 +392,8 @@ export class UI {
     if (defaultTop) defaultTop.hidden = false;
   }
 
-  _syncBreadcrumbs() {
+  _syncBreadcrumbs(pageTitle = null) {
+    const volSep = $('spread-crumb-sep-vol');
     const volBtn = $('spread-crumb-volume');
     const termSep = $('spread-crumb-sep-term');
     const termSpan = $('spread-crumb-term');
@@ -402,12 +403,14 @@ export class UI {
 
     const vol = this._folder ? volumeByLetter(this._folder[0]) : null;
     if (vol && (this._mode === 'index' || this._mode === 'entry')) {
+      if (volSep) volSep.hidden = false;
       volBtn.textContent = `Volume ${vol.label}`;
       volBtn.hidden = false;
       volBtn.disabled = this._mode === 'index';
       if (filterWrap) filterWrap.hidden = false;
       if (filterInput) filterInput.placeholder = `Filter in ${vol.label}…`;
     } else {
+      if (volSep) volSep.hidden = true;
       volBtn.hidden = true;
       if (filterWrap) filterWrap.hidden = true;
     }
@@ -416,6 +419,12 @@ export class UI {
       if (termSep) termSep.hidden = false;
       if (termSpan) {
         termSpan.textContent = this._activeTerm.term;
+        termSpan.hidden = false;
+      }
+    } else if (this._mode === 'page' && pageTitle) {
+      if (termSep) termSep.hidden = false;
+      if (termSpan) {
+        termSpan.textContent = pageTitle;
         termSpan.hidden = false;
       }
     } else {
@@ -800,54 +809,16 @@ export class UI {
               : ''
           }
           <p class="path-actions">
-            <button type="button" class="pg-flip-page cov-request">${icon('circle-help')}<span>Request a missing term</span>${icon('arrow-right')}</button>
+            <button type="button" class="pg-flip-page cov-request">${icon('plus-circle')}<span>Suggest or contribute a term</span>${icon('arrow-right')}</button>
           </p>
         </div>`;
       this._pageRight.querySelector('.cov-request')?.addEventListener('click', () => this.openRequest());
     }, `Coverage · ${stats.total.toLocaleString('en-US')} terms`);
   }
 
-  /** "Request a term": checks the shelf first, then opens a prefilled term-request issue. */
+  /** Unified community contribution modal (opens on the "Suggest a missing term" tab). */
   openRequest() {
-    this._showPage(() => {
-      this._pageLeft.innerHTML = `
-        <div class="story-left page-left-intro">
-          <p class="idx-kicker">TheAIDictionary · Community</p>
-          <h2 class="story-title">Request a term</h2>
-          <p class="story-open">Missing something? Name it and say why it matters. Requests become GitHub issues labelled
-            <code>term-request</code> that contributors pick up — and credit themselves on the entry.</p>
-          <p class="story-open">Ready to write it yourself? Use <button type="button" class="pg-part-link req-contribute">Contribute</button> instead.</p>
-        </div>`;
-      this._pageRight.innerHTML = `
-        <div class="pg-entry">
-          <form class="req-form" autocomplete="off">
-            <label>Term<input name="term" required maxlength="120" placeholder="e.g. Speculative decoding" /></label>
-            <p class="req-match" role="status" aria-live="polite"></p>
-            <label>Why it belongs<textarea name="reason" rows="3" maxlength="800"></textarea></label>
-            <label>A good source (URL)<input name="source" type="url" placeholder="https://arxiv.org/abs/…" /></label>
-            <label>Your name or @handle (optional)<input name="requester" maxlength="80" /></label>
-            <button type="submit" class="pg-flip-page">${icon('arrow-up-right')}<span>Open the request on GitHub</span></button>
-          </form>
-        </div>`;
-      const form = this._pageRight.querySelector('.req-form');
-      const match = form.querySelector('.req-match');
-      const input = form.elements.term;
-      input.addEventListener('input', () => {
-        const [hit] = input.value.trim().length >= 3 ? searchTerms(input.value) : [];
-        match.innerHTML = hit
-          ? `Already on the shelf? <button type="button" class="pg-part-link" data-slug="${escapeHtml(hit.slug)}">${escapeHtml(hit.term)}</button>`
-          : '';
-        match.querySelector('[data-slug]')?.addEventListener('click', (event) => this.onPickTerm?.(event.currentTarget.dataset.slug));
-      });
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        if (!input.value.trim()) return input.focus();
-        const { buildRequestUrl } = await import('./contribute.js');
-        const data = Object.fromEntries(new FormData(form));
-        window.open(buildRequestUrl(data), '_blank', 'noopener');
-      });
-      this._pageLeft.querySelector('.req-contribute')?.addEventListener('click', () => this.onContribute?.());
-    }, 'Request a term');
+    this.onContribute?.({ mode: 'suggest' });
   }
 
   // ---------- learning paths ----------
@@ -896,11 +867,13 @@ export class UI {
   _showPage(render, counter) {
     this._activeTerm = null;
     this._termIndex = -1;
+    const pageTitle = String(counter || '').split('·')[0].trim() || null;
     const draw = () => {
       this._renderFootActions([]);
       render();
       this._setMode('page');
       this._counter.textContent = counter;
+      this._syncBreadcrumbs(pageTitle);
       this._syncSpreadNav();
       this._resetScroll();
     };
@@ -1057,11 +1030,13 @@ export class UI {
       },
     ]);
 
+    const leftCrumb = vol ? `Library · Volume ${vol.label}` : 'Library';
+
     // Left Page: Timeless Editorial Reference
     this._pageLeft.innerHTML = `
       <div class="pg-entry pg-editorial">
         <div class="pg-head">
-          <p class="pg-breadcrumb">${escapeHtml(breadcrumb.text)}</p>
+          <p class="pg-breadcrumb">${escapeHtml(leftCrumb)}</p>
           <button class="pg-share" type="button" aria-haspopup="dialog" aria-expanded="false"
                   title="Share “${escapeHtml(term.term)}”">
             ${icon('share-2')}<span>Share</span>
@@ -1104,12 +1079,27 @@ export class UI {
     const diagramHtml = term.explainer?.diagram ? this._renderDiagramFigure(term, term.explainer.diagram) : '';
     const cardHtml = this._renderEntryCard(term);
     const highlights = !diagramHtml && !cardHtml ? detailHighlights(term.details).slice(0, 3) : [];
-    const takeawaysHtml = highlights.length
-      ? `<aside class="desk-takeaways">
-           <p class="desk-slot-kicker">Key Takeaways</p>
-           <ul>${highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>
-         </aside>`
-      : '';
+    const takeawaysHtml =
+      highlights.length >= 2
+        ? `<aside class="desk-takeaways">
+             <p class="desk-slot-kicker">Key Takeaways</p>
+             <ul>${highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>
+           </aside>`
+        : '';
+    const quickFacts = [
+      vol ? { k: 'Volume', v: vol.label } : null,
+      breadcrumb.category ? { k: 'Category', v: breadcrumb.category } : null,
+      TERM_TYPE_LABELS[term.type] ? { k: 'Type', v: TERM_TYPE_LABELS[term.type] } : null,
+      term.citation?.year ? { k: 'Reference', v: String(term.citation.year) } : null,
+      term.aka.length ? { k: 'Also known as', v: term.aka.slice(0, 3).join(', ') } : null,
+    ].filter(Boolean);
+    const glanceHtml = `<aside class="desk-takeaways desk-glance">
+        <p class="desk-slot-kicker">At a Glance</p>
+        <dl class="desk-glance-grid">${quickFacts
+          .map(({ k, v }) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`)
+          .join('')}</dl>
+        <p class="desk-slot-empty">Ask AI about <strong>${escapeHtml(term.term)}</strong> to generate comparison tables or code cards and pin them here.</p>
+      </aside>`;
     const collectionCardHtml = this._renderDeskCollectionCard(term);
 
     this._pageRight.innerHTML = `
@@ -1117,7 +1107,7 @@ export class UI {
         <div class="desk-canvas-top" id="reading-desk-right-top">
           <div class="desk-pin-slot" id="reading-desk-pin-slot" hidden></div>
           <div class="desk-default-top" id="reading-desk-default-top">
-            ${diagramHtml || cardHtml || takeawaysHtml || `<aside class="desk-takeaways"><p class="desk-slot-kicker">Interactive Canvas</p><p class="desk-slot-empty">Ask AI about <strong>${escapeHtml(term.term)}</strong> to generate comparison tables or code cards and pin them here.</p></aside>`}
+            ${diagramHtml || cardHtml || takeawaysHtml || glanceHtml}
             ${collectionCardHtml}
             ${
               hasSecondPage(term)
@@ -1217,11 +1207,11 @@ export class UI {
     if (!items.length) return;
 
     // Build a compact hub-and-spoke SVG preview of the 1-hop neighborhood
-    const W = 320;
-    const H = 140;
+    const W = 340;
+    const H = 152;
     const cx = W / 2;
     const cy = H / 2;
-    const rx = 112;
+    const rx = 104;
     const ry = 46;
     const nodes = items.slice(0, 6);
     const spokes = nodes
@@ -1229,16 +1219,16 @@ export class UI {
         const angle = (i / nodes.length) * Math.PI * 2 - Math.PI / 2;
         const nx = cx + Math.cos(angle) * rx;
         const ny = cy + Math.sin(angle) * ry;
-        const short = item.label.length > 16 ? `${item.label.slice(0, 15)}…` : item.label;
+        const short = item.label.length > 22 ? `${item.label.slice(0, 21)}…` : item.label;
         return `
           <line class="mg-edge" x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" />
           <g class="mg-node" data-slug="${escapeHtml(item.slug)}" tabindex="0" role="button" aria-label="Open ${escapeHtml(item.label)}">
             <circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="5" />
-            <text x="${nx.toFixed(1)}" y="${(ny + (ny < cy ? -9 : 14)).toFixed(1)}" text-anchor="middle">${escapeHtml(short)}</text>
+            <text x="${nx.toFixed(1)}" y="${(ny + (ny < cy ? -10 : 15)).toFixed(1)}" text-anchor="middle">${escapeHtml(short)}</text>
           </g>`;
       })
       .join('');
-    const centerShort = centerLabel.length > 18 ? `${centerLabel.slice(0, 17)}…` : centerLabel;
+    const centerShort = centerLabel.length > 20 ? `${centerLabel.slice(0, 19)}…` : centerLabel;
 
     container.innerHTML = `
       <div class="mg-head">

@@ -1,6 +1,6 @@
 import './styles.css';
 import './visits.js';
-import { volumes, findTerm, volumeByLetter, rangeTerms, summary, allTerms } from './terms.js';
+import { volumes, findTerm, volumeByLetter, rangeTerms, summary, allTerms, searchTerms } from './terms.js';
 import { Library } from './library.js';
 import { UI } from './ui.js';
 import { VolumeCard, volumeCardData } from './volume-card.js';
@@ -21,18 +21,16 @@ const volumeCard = new VolumeCard(document.getElementById('volume-card'), {
 const volumesByFolder = new Map(volumes.map((volume) => [volume.folder, volume]));
 const motionPreference = new MotionPreference(window.matchMedia('(prefers-reduced-motion: reduce)'));
 let ui;
-// One action list drives both menus. The callbacks reference `archiveHome`
-// lazily (inside closures), so building this before ArchiveHome exists is fine.
+// One action list drives the Explore menu. Learning Paths lives in its own
+// top-bar control, and missing-term suggestions + full entries are unified in Contribute.
 const archiveActions = exploreActions({
   openMap: () => (state.view === 'map' ? closeMap() : openMap()),
   openRandomTerm: () => openRandomTerm(),
   openTermOfDay: () => archiveHome.openTermOfDay(),
   openRecentlyAdded: () => archiveHome.openRecentlyAdded(),
-  openCollections: () => openPage(() => ui.openCollections()),
   openCoverage: () => openPage(() => ui.openCoverage()),
-  openRequest: () => openPage(() => ui.openRequest()),
   focusVolumeRail: () => focusVolumeRail(),
-  openContribute: () => openContribute(),
+  openContribute: () => openContribute({ mode: 'suggest' }),
   openFeedback: () => openFeedback(),
   openHelp: () => ui.openHelp(),
 });
@@ -99,7 +97,7 @@ ui = new UI({
   onAskTerm: (slug) => openAskForTerm(slug),
   onAskQuery: (query) => openAsk({ query }),
   onMapTerm: (slug) => openMapForTerm(slug),
-  onContribute: () => openContribute(),
+  onContribute: (options) => openContribute(options),
 });
 
 const archiveHome = new ArchiveHome(document.getElementById('archive-home'), {
@@ -110,7 +108,7 @@ const archiveHome = new ArchiveHome(document.getElementById('archive-home'), {
   onOpenTerm: (slug) => openTermRitual(slug),
 });
 
-// ---------- Command bar: Mode pills, Collections dropdown, 3D | List | Grid ----------
+// ---------- Command bar: Mode pills, Learning Paths dropdown, 3D | List | Grid ----------
 const modePills = [...document.querySelectorAll('#mode-pills .mode-pill')];
 function syncModePills() {
   const askOpen = Boolean(document.getElementById('ask-view')?.classList.contains('open'));
@@ -135,6 +133,9 @@ for (const pill of modePills) {
     } else if (mode === 'ask') {
       if (askView?.classList.contains('open')) closeAsk();
       else openAsk();
+    } else if (mode === 'paths') {
+      if (askView?.classList.contains('open')) closeAsk();
+      openPage(() => ui.openCollections());
     }
     syncModePills();
   });
@@ -150,8 +151,8 @@ if (collectionsToggle && collectionsMenu) {
   const renderCollectionsMenu = () => {
     collectionsMenu.replaceChildren();
     const heading = document.createElement('p');
-    heading.className = 'explore-menu-heading';
-    heading.textContent = 'Guided Collections';
+    heading.className = 'explore-menu-group';
+    heading.textContent = 'Curated Learning Paths';
     collectionsMenu.appendChild(heading);
 
     for (const col of collections) {
@@ -160,7 +161,7 @@ if (collectionsToggle && collectionsMenu) {
       btn.className = 'explore-menu-item';
       btn.setAttribute('role', 'menuitem');
       const body = document.createElement('span');
-      body.className = 'explore-menu-body';
+      body.className = 'explore-menu-text';
       const label = document.createElement('span');
       label.className = 'explore-menu-label';
       label.textContent = col.title;
@@ -332,11 +333,17 @@ if (topbarEl) {
   window.addEventListener('resize', syncTopbarHeight);
 }
 
-// Touch screens get gesture wording in the shelf hint.
+// Touch or narrow screens get tap-friendly wording in the shelf hint.
 const hintEl = document.getElementById('hint');
-if (hintEl && window.matchMedia('(pointer: coarse)').matches) {
-  hintEl.lastChild.textContent = ' Tap a volume to open it on the reading desk';
-}
+const syncHintText = () => {
+  if (!hintEl?.lastChild) return;
+  const mobileOrTouch = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 860;
+  hintEl.lastChild.textContent = mobileOrTouch
+    ? ' Tap a volume to open it on the reading desk'
+    : ' Digital Archive · Hover a spine to peek · ⌘K';
+};
+syncHintText();
+window.addEventListener('resize', syncHintText);
 
 // Any direct use of search is a meaningful first interaction.
 document.getElementById('search')?.addEventListener('input', () => archiveHome.collapseWelcome());
@@ -511,6 +518,7 @@ async function openAsk({ query } = {}) {
   if (!askView.classList.contains('open')) askReturnFocus = document.activeElement;
   askView.classList.add('open');
   askView.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('ask-open');
   syncModePills();
   askChat.open({ query });
 }
@@ -533,6 +541,7 @@ async function openMapForTerm(slug) {
 function closeAsk() {
   askView.classList.remove('open');
   askView.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('ask-open');
   askChat?.close();
   syncModePills();
   if (askReturnFocus?.isConnected && askReturnFocus !== document.body) askReturnFocus.focus();
@@ -550,42 +559,49 @@ function openFeedback() {
   if (askView.classList.contains('open')) closeAsk();
   feedbackModal.classList.add('open');
   feedbackModal.setAttribute('aria-hidden', 'false');
-  feedbackToggle.setAttribute('aria-expanded', 'true');
+  feedbackToggle?.setAttribute('aria-expanded', 'true');
   document.getElementById('feedback-message')?.focus();
 }
 
 function closeFeedback() {
   feedbackModal.classList.remove('open');
   feedbackModal.setAttribute('aria-hidden', 'true');
-  feedbackToggle.setAttribute('aria-expanded', 'false');
+  feedbackToggle?.setAttribute('aria-expanded', 'false');
   archiveNav.toggle.focus();
 }
 
 feedbackClose.addEventListener('click', closeFeedback);
 document.getElementById('feedback-backdrop')?.addEventListener('click', closeFeedback);
 
-// ---------- Contribute ----------
+// ---------- Contribute (Suggest missing term + Write full entry) ----------
 const contributeModal = document.getElementById('contribute-modal');
 const contributeToggle = document.getElementById('contribute-toggle');
 let contributeForm = null;
 
-async function openContribute() {
+async function openContribute({ mode = 'suggest', prefillTerm = '' } = {}) {
   if (askView.classList.contains('open')) closeAsk();
   if (!contributeForm) {
     const { ContributeForm } = await import('./contribute.js');
-    contributeForm = new ContributeForm(contributeModal);
+    contributeForm = new ContributeForm(contributeModal, {
+      searchTerms,
+      onPickTerm: async (slug) => {
+        closeContribute();
+        if (state.view === 'map') await closeMap({ updateHistory: false });
+        openTermRitual(slug);
+      },
+    });
   }
   contributeModal.classList.add('open');
   contributeModal.setAttribute('aria-hidden', 'false');
-  contributeToggle.setAttribute('aria-expanded', 'true');
-  contributeForm.open();
+  contributeToggle?.setAttribute('aria-expanded', 'true');
+  contributeForm.open({ mode, prefillTerm });
 }
 
 function closeContribute() {
   contributeModal.classList.remove('open');
   contributeModal.setAttribute('aria-hidden', 'true');
   contributeForm?.close();
-  contributeToggle.setAttribute('aria-expanded', 'false');
+  contributeToggle?.setAttribute('aria-expanded', 'false');
   archiveNav.toggle.focus();
 }
 
@@ -694,7 +710,7 @@ async function applyLocation() {
   else if (view === 'paths') openPage(() => ui.openCollections());
   else if (view === 'today') archiveHome.openTermOfDay();
   else if (view === 'coverage') openPage(() => ui.openCoverage());
-  else if (view === 'request') openPage(() => ui.openRequest());
+  else if (view === 'request') openContribute({ mode: 'suggest', prefillTerm: slug || '' });
   else if (view === 'path') openPage(() => ui.openCollection(slug) || ui.openCollections());
 }
 

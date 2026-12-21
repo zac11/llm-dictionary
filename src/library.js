@@ -1,29 +1,32 @@
-// Library — the sunlit gallery 3D bookshelf: a single recessed walnut
-// shadow-box holding all alphabetical volumes side-by-side in heritage
-// leather & bookcloth linen bindings, with damped ±3deg cursor parallax,
+// Library — the British Museum Grand Round Reading Room 3D bookcase:
+// a carved English-oak architectural bay with crown cornice, fluted pilasters,
+// lower archive tier, and 13 gold-tooled leather & parchment volumes standing
+// in front of the domed reading room backdrop, with damped ±3deg cursor parallax,
 // spring hover-peek physics, and the 4-stage pull-and-open ritual.
 import * as THREE from 'three';
 import { letterColor, volumeFinish } from './palette.js';
 import { TweenRunner, easeInOutCubic, easeOutCubic, springStep } from './anim.js';
-import { makeSpineTexture, creamTexture, woodTexture, softShadowTexture } from './textures.js';
+import { makeSpineTexture, fillerSpineTexture, creamTexture, woodTexture, softShadowTexture } from './textures.js';
 import { AnimatedBook, W as BOOK_W, SLIDE } from './book3d.js';
 import { currentSceneEnvironment, parallaxOffset, selectSceneProfile } from './scene-quality.js';
 import { nextVolumeCardState } from './volume-card.js';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'];
 
-// --- gallery shadow-box layout constants ---
-const BOOK_THICKNESS = 0.84;
-const BOOK_GAP = 0.035;
-const BOOK_HEIGHT = 3.15;
-const SHELF_BOTTOM_Y = -1.62;
-const SHELF_DEPTH = 2.05;
+// --- British Museum carved English-oak bookcase layout constants ---
+const BOOK_THICKNESS = 0.82;
+const BOOK_GAP = 0.032;
+const BOOK_HEIGHT = 3.22;
+const SHELF_BOTTOM_Y = -2.25;
+const SHELF_DEPTH = 2.15;
 const SHELF_FRONT_Z = 0.25;
 const SLOT_Z = SHELF_FRONT_Z - 0.16 - BOOK_W / 2;
 
-const OVERVIEW_POSE = { pos: [0, 0.05, 11.4], target: [0, -0.05, -0.4] };
-const READING_POSE = { pos: [0, 0.2, 6.2], target: [0, -0.05, 2.2] };
-const HOVER_PEEK_DISTANCE = BOOK_W * 0.22; // slides ~22% forward out of the shadow-box
+// Framed slightly back and lower so the domed Reading Room skylight rises above
+// the carved oak cornice and the emerald banker's lamps glow on both flanks.
+const OVERVIEW_POSE = { pos: [0, 0.42, 15.2], target: [0, 0.22, -0.4] };
+const READING_POSE = { pos: [0, -0.35, 6.2], target: [0, -0.55, 2.2] };
+const HOVER_PEEK_DISTANCE = BOOK_W * 0.28; // slides ~28% forward with subtle natural lean
 
 export class Library {
   constructor(container, volumes, hooks = {}) {
@@ -35,6 +38,7 @@ export class Library {
     this.quality = selectSceneProfile(this._environment);
 
     this._renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this._renderer.setClearColor(0x000000, 0);
     this._renderer.setPixelRatio(Math.min(this._environment.devicePixelRatio, this.quality.maxPixelRatio));
     this._renderer.setSize(container.clientWidth, container.clientHeight);
     this._renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -42,8 +46,8 @@ export class Library {
     container.appendChild(this._renderer.domElement);
 
     this.scene = new THREE.Scene();
-    // Clean sunlit gallery alabaster wall matching Visual 1
-    this.scene.background = new THREE.Color('#f3f0e8');
+    // Transparent scene so the British Museum Grand Reading Room backdrop shines behind the oak bay
+    this.scene.background = null;
 
     this._buildLights();
     this._slots = this._computeSlots();
@@ -59,7 +63,7 @@ export class Library {
     const initialPose = this._poseFor(OVERVIEW_POSE);
     this._camBasePos = new THREE.Vector3(...initialPose.pos);
     this._camTarget = new THREE.Vector3(...initialPose.target);
-    this._camera.position.set(0, 0.25, initialPose.pos[2] + 1.4);
+    this._camera.position.set(0, 0.55, initialPose.pos[2] + 1.4);
     this._camera.lookAt(this._camTarget);
 
     this._parallaxTarget = { yaw: 0, pitch: 0 };
@@ -95,25 +99,30 @@ export class Library {
 
   // ---------------- construction ----------------
   _buildLights() {
-    // Bright, natural architectural studio lighting
-    this.scene.add(new THREE.HemisphereLight('#fffdf8', '#c8b69e', 1.35));
+    // Warm museum oculus daylight mixed with dark English-oak shadow bounce
+    this.scene.add(new THREE.HemisphereLight('#ffe9c6', '#2b1b10', 1.15));
 
-    const key = new THREE.DirectionalLight('#fff6e8', 1.55);
-    key.position.set(4.5, 9.5, 10.5);
+    // Golden skylight key light from above-front illuminating the gold-leaf spine tooling
+    const key = new THREE.DirectionalLight('#ffecd0', 1.75);
+    key.position.set(3.2, 10.5, 9.5);
     this.scene.add(key);
 
-    // Soft left fill so every spine's cylindrical bevel reads crisply
-    const fill = new THREE.DirectionalLight('#f8f2e8', 0.72);
-    fill.position.set(-7.5, 3.5, 8.5);
-    this.scene.add(fill);
+    // Subtle warm-amber museum sconce accent
+    const warmRim = new THREE.DirectionalLight('#f2c06e', 0.72);
+    warmRim.position.set(-5.5, 5.5, 8.2);
+    this.scene.add(warmRim);
 
-    // Subtle warm top-down shelf accent
-    const rim = new THREE.DirectionalLight('#ffe4b8', 0.55);
-    rim.position.set(0, 8, 2.5);
-    this.scene.add(rim);
+    // Whisper of emerald banker's-lamp side bounce on the outer pilasters
+    const emeraldLeft = new THREE.PointLight('#6ec98a', 0.85, 18);
+    emeraldLeft.position.set(-8.6, -1.6, 3.2);
+    this.scene.add(emeraldLeft);
+
+    const emeraldRight = new THREE.PointLight('#6ec98a', 0.85, 18);
+    emeraldRight.position.set(8.6, -1.6, 3.2);
+    this.scene.add(emeraldRight);
   }
 
-  /** Single tight horizontal row of all alphabetical volumes centered in the walnut frame. */
+  /** Single tight horizontal row of all alphabetical volumes centered in the oak bay. */
   _computeSlots() {
     const count = this.volumes.length;
     const step = BOOK_THICKNESS + BOOK_GAP;
@@ -126,70 +135,133 @@ export class Library {
     }));
   }
 
-  /** Recessed walnut shadow-box shelf frame mounted on the cream gallery wall. */
+  /**
+   * Carved dark English-oak British Museum bookcase bay with stepped crown
+   * cornice, fluted side pilasters, antique-brass accent frieze, and a shadowed
+   * lower archive tier grounding the bookcase into the Reading Room.
+   */
   _buildShadowBox() {
     const count = this.volumes.length;
     const step = BOOK_THICKNESS + BOOK_GAP;
-    const innerW = count * step - BOOK_GAP + 0.36;
-    const innerH = BOOK_HEIGHT + 0.38;
-    const frameThick = 0.28;
-    const outerW = innerW + frameThick * 2;
-    const outerH = innerH + frameThick * 2;
+    const innerW = count * step - BOOK_GAP + 0.44;
+    const innerH = BOOK_HEIGHT + 0.46;
+    const pilasterW = 0.54;
+    const shelfThick = 0.28;
+    const lowerTierH = 2.6;
+    const outerW = innerW + pilasterW * 2;
     const centerY = SHELF_BOTTOM_Y + innerH / 2;
     const boardZ = SHELF_FRONT_Z - SHELF_DEPTH / 2;
 
-    const walnut = new THREE.MeshStandardMaterial({
-      map: woodTexture({ base: '#5a3a22', plank: 96 }),
-      roughness: 0.62,
-      metalness: 0.04,
+    const oakMain = new THREE.MeshStandardMaterial({
+      map: woodTexture({ base: '#4a2e1a', plank: 96 }),
+      roughness: 0.56,
+      metalness: 0.06,
     });
-    const walnutInner = new THREE.MeshStandardMaterial({
-      map: woodTexture({ base: '#3d2515', plank: 96 }),
-      roughness: 0.75,
+    const oakCarved = new THREE.MeshStandardMaterial({
+      map: woodTexture({ base: '#3b2414', plank: 72, horizontal: false }),
+      roughness: 0.62,
+      metalness: 0.05,
+    });
+    const oakDark = new THREE.MeshStandardMaterial({
+      map: woodTexture({ base: '#2a180d', plank: 96 }),
+      roughness: 0.74,
     });
     const backPanelMat = new THREE.MeshStandardMaterial({
-      color: '#1b120b',
-      roughness: 0.95,
+      color: '#130b06',
+      roughness: 0.96,
+    });
+    const antiqueBrass = new THREE.MeshStandardMaterial({
+      color: '#b89149',
+      roughness: 0.36,
+      metalness: 0.72,
     });
 
     const group = new THREE.Group();
     this.scene.add(group);
 
-    const add = (w, h, d, x, y, z, mat = walnut) => {
+    const add = (w, h, d, x, y, z, mat = oakMain) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
       group.add(m);
       return m;
     };
 
-    // Bottom, top, left, right walnut boards
-    add(outerW, frameThick, SHELF_DEPTH, 0, SHELF_BOTTOM_Y - frameThick / 2, boardZ, walnut);
-    add(outerW, frameThick, SHELF_DEPTH, 0, SHELF_BOTTOM_Y + innerH + frameThick / 2, boardZ, walnut);
-    add(frameThick, innerH, SHELF_DEPTH, -(innerW / 2 + frameThick / 2), centerY, boardZ, walnutInner);
-    add(frameThick, innerH, SHELF_DEPTH, innerW / 2 + frameThick / 2, centerY, boardZ, walnutInner);
+    const topShelfY = SHELF_BOTTOM_Y + innerH;
+    const totalColumnH = innerH + shelfThick + lowerTierH;
+    const columnCenterY = topShelfY - totalColumnH / 2;
 
-    // Deep recessed back panel
-    add(innerW + 0.04, innerH + 0.04, 0.14, 0, centerY, SHELF_FRONT_Z - SHELF_DEPTH + 0.07, backPanelMat);
+    // Main horizontal shelf ledger & top frieze board
+    add(outerW, shelfThick, SHELF_DEPTH + 0.06, 0, SHELF_BOTTOM_Y - shelfThick / 2, boardZ + 0.03, oakMain);
+    add(outerW + 0.14, 0.36, SHELF_DEPTH + 0.12, 0, topShelfY + 0.18, boardZ + 0.06, oakMain);
+
+    // Multi-stepped overhanging architectural crown cornice
+    add(outerW + 0.56, 0.22, SHELF_DEPTH + 0.34, 0, topShelfY + 0.45, boardZ + 0.16, oakCarved);
+    add(outerW + 0.96, 0.24, SHELF_DEPTH + 0.56, 0, topShelfY + 0.68, boardZ + 0.26, oakMain);
+
+    // Subtle antique-brass cornice trim strip across the frieze
+    add(innerW + 0.18, 0.045, 0.05, 0, topShelfY + 0.16, SHELF_FRONT_Z + 0.09, antiqueBrass);
+
+    // Carved fluted side pilasters + ornamental corbel capitals
+    const leftX = -(innerW / 2 + pilasterW / 2);
+    const rightX = innerW / 2 + pilasterW / 2;
+    add(pilasterW, totalColumnH, SHELF_DEPTH + 0.04, leftX, columnCenterY, boardZ + 0.02, oakCarved);
+    add(pilasterW, totalColumnH, SHELF_DEPTH + 0.04, rightX, columnCenterY, boardZ + 0.02, oakCarved);
+
+    // Raised decorative capital corbels & vertical fluting trims on each pilaster
+    for (const px of [leftX, rightX]) {
+      add(pilasterW + 0.12, 0.58, 0.26, px, topShelfY - 0.28, SHELF_FRONT_Z + 0.06, oakMain);
+      add(pilasterW * 0.62, totalColumnH - 0.8, 0.06, px, columnCenterY - 0.25, SHELF_FRONT_Z + 0.05, oakDark);
+      add(pilasterW * 0.26, 0.36, 0.08, px, topShelfY - 0.28, SHELF_FRONT_Z + 0.18, antiqueBrass);
+    }
+
+    // Deep recessed oak back panel spanning main and lower tier
+    add(innerW + 0.08, totalColumnH + 0.08, 0.14, 0, columnCenterY, SHELF_FRONT_Z - SHELF_DEPTH + 0.07, backPanelMat);
+
+    // Shadowed lower archive volumes tucked below the main shelf (matching Option 1)
+    const lowerPalette = ['#2e1d13', '#233022', '#3c1e1a', '#24293a', '#442b19', '#5a4630'];
+    const lowerStep = 0.88;
+    const lowerCount = Math.floor(innerW / lowerStep);
+    const lowerStartX = -((lowerCount - 1) * lowerStep) / 2;
+    let seed = 42;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const lowerMatSide = new THREE.MeshStandardMaterial({ color: '#1b110b', roughness: 0.85 });
+    for (let i = 0; i < lowerCount; i++) {
+      const bw = 0.78 + rand() * 0.08;
+      const bh = 2.25 + rand() * 0.18;
+      const spine = new THREE.MeshStandardMaterial({
+        map: fillerSpineTexture({ base: lowerPalette[i % lowerPalette.length], rand }),
+        roughness: 0.72,
+      });
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(bw, bh, BOOK_W * 0.9),
+        [lowerMatSide, lowerMatSide, lowerMatSide, lowerMatSide, spine, lowerMatSide]
+      );
+      m.position.set(lowerStartX + i * lowerStep, SHELF_BOTTOM_Y - shelfThick - lowerTierH + bh / 2 + 0.15, SLOT_Z - 0.12);
+      group.add(m);
+    }
 
     // Subtle interior shadow lip under the top cornice
     const innerAo = new THREE.Mesh(
-      new THREE.PlaneGeometry(innerW, 0.38),
-      new THREE.MeshBasicMaterial({ color: '#0d0704', transparent: true, opacity: 0.36, depthWrite: false })
+      new THREE.PlaneGeometry(innerW, 0.48),
+      new THREE.MeshBasicMaterial({ color: '#080402', transparent: true, opacity: 0.48, depthWrite: false })
     );
-    innerAo.position.set(0, SHELF_BOTTOM_Y + innerH - 0.19, SHELF_FRONT_Z - 0.12);
+    innerAo.position.set(0, topShelfY - 0.24, SHELF_FRONT_Z - 0.12);
     group.add(innerAo);
 
-    // Soft gallery wall drop shadow cast behind & beneath the walnut shadow-box
+    // Soft atmospheric shadow cast behind the freestanding museum bay
     const wallShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(outerW + 2.4, outerH + 2.0),
+      new THREE.PlaneGeometry(outerW + 3.2, totalColumnH + 2.4),
       new THREE.MeshBasicMaterial({
         map: softShadowTexture(),
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.56,
         depthWrite: false,
       })
     );
-    wallShadow.position.set(0, centerY - 0.38, SHELF_FRONT_Z - SHELF_DEPTH - 0.04);
+    wallShadow.position.set(0, columnCenterY - 0.15, SHELF_FRONT_Z - SHELF_DEPTH - 0.06);
     group.add(wallShadow);
   }
 
@@ -377,7 +449,7 @@ export class Library {
   // ---------------- camera ----------------
   _poseFor(pose) {
     const aspect = this._camera.aspect || 1.6;
-    const k = aspect >= 1.55 ? 1 : Math.min(1.85, 1.55 / aspect);
+    const k = aspect >= 1.55 ? 1 : Math.min(1.24, 1.32 / aspect);
     if (k === 1) return pose;
     const pos = new THREE.Vector3(...pose.pos);
     const target = new THREE.Vector3(...pose.target);
@@ -578,10 +650,14 @@ export class Library {
       if (it.group.visible) {
         const pulled = this._pulled === it;
         if (!pulled) {
+          const hk = Math.max(0, it.hoverK);
           it.group.position.z = it.slot.z - 0.55 * (1 - ease) + it.hoverK * HOVER_PEEK_DISTANCE;
-          it.spineMat.emissiveIntensity = Math.max(0, it.hoverK) * 0.24;
+          it.group.position.y = it.slot.shelfTop + hk * 0.045;
+          it.group.rotation.x = hk * 0.045;
+          it.group.rotation.z = hk * 0.018;
+          it.spineMat.emissiveIntensity = hk * 0.11;
           if (it.peekShadowMat) {
-            it.peekShadowMat.opacity = Math.max(0, Math.min(1, it.hoverK)) * 0.42;
+            it.peekShadowMat.opacity = Math.min(1, hk) * 0.48;
           }
         }
       }
