@@ -1,0 +1,52 @@
+{
+  "term": "Adaptive Inference-Time Compute",
+  "letter": "A",
+  "category": "Inference",
+  "type": "concept",
+  "aka": [
+    "adaptive test-time compute",
+    "adaptive compute at test time"
+  ],
+  "definition": "A paradigm in which an LLM dynamically allocates variable amounts of inference-time computation—such as extra reasoning steps, samples, or search—based on estimated problem difficulty or uncertainty.",
+  "details": "Rather than spending a fixed budget on every prompt, adaptive methods estimate whether a query is easy or hard and scale the number of reasoning tokens, sampled solutions, or search steps accordingly. This can improve accuracy on difficult tasks while keeping average cost low. It is often implemented with a verifier or reward model that scores candidate solutions and triggers additional compute when confidence is low.",
+  "explainer": {
+    "lead": "Adaptive inference-time compute lets a model spend different amounts of effort per prompt instead of a fixed budget. It matters because it can raise accuracy on hard problems while keeping average cost down.",
+    "tiers": {
+      "eli5": "Like a student who glances at an easy question and answers straight away, but stops to work the hard ones on scratch paper for longer.",
+      "practitioner": "Engineers pair the model with a verifier or reward model that scores candidate answers and triggers extra reasoning tokens, samples, or search when confidence is low. A common pitfall is trusting a poorly calibrated verifier, which either wastes compute or stops too early on hard queries.",
+      "paperLevel": "Formally, the compute budget is a function of estimated difficulty or uncertainty rather than a constant: budget = f(difficulty, uncertainty). Known limits include the cost of the difficulty estimator itself, verifier error, and diminishing returns from very large budgets."
+    },
+    "example": "A math query gets one short sample; the verifier scores it low, so the system draws 16 more samples and keeps the best-scoring one.",
+    "usedIn": [
+      {
+        "name": "Test-time scaling pipelines",
+        "detail": "extra samples for hard prompts",
+        "url": ""
+      },
+      {
+        "name": "Verifier-guided reasoning",
+        "detail": "reward model triggers re-sampling",
+        "url": ""
+      },
+      {
+        "name": "Cost-aware serving",
+        "detail": "variable budget per request",
+        "url": ""
+      }
+    ]
+  },
+  "citation": {
+    "title": "Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters",
+    "authors": [
+      "Charlie Snell",
+      "Jaehoon Lee",
+      "Kelvin Xu",
+      "Aviral Kumar"
+    ],
+    "year": 2024,
+    "venue": "arXiv preprint",
+    "url": "https://arxiv.org/abs/2408.03314"
+  },
+  "slug": "adaptive-inference-time-compute",
+  "addedAt": "2026-12-21"
+}
