@@ -28,7 +28,7 @@ export function completionOptions(model) {
   const normalized = String(model || '').toLowerCase();
   if (normalized.includes('kimi-k3')) return { reasoning_effort: 'low' };
   if (normalized.includes('deepseek')) return { thinking: { type: 'disabled' } };
-  if (normalized.includes('kimi-k2.5') || normalized.includes('kimi-k2.6')) {
+  if (/kimi-k2\.[56]/.test(normalized)) {
     return { thinking: { type: 'disabled' }, temperature: 0.6, top_p: 0.95 };
   }
   return {};
