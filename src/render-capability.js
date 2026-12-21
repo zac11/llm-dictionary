@@ -46,6 +46,7 @@ export function createLibraryFacade(library) {
       resume: () => {},
       screenPointOf: () => null,
       overview: () => {},
+      setCardHovered: () => {},
     };
   }
   return {
@@ -55,5 +56,6 @@ export function createLibraryFacade(library) {
     resume: () => library.resume(),
     screenPointOf: (folder) => library.screenPointOf(folder),
     overview: () => library.overview(),
+    setCardHovered: (hovered) => library.setCardHovered?.(hovered),
   };
 }

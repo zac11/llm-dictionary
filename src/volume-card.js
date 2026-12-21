@@ -24,6 +24,26 @@ export function clampCardPosition(point, cardSize, viewport, margin = 12) {
   };
 }
 
+/**
+ * Center the hover card horizontally above the hovered spine's top edge so it
+ * never covers adjacent spines and its "Open Volume" button sits right above the book.
+ */
+export function positionAboveAnchor(
+  anchor,
+  cardSize,
+  viewport,
+  { margin = 12, topMin = 132, gap = 8 } = {}
+) {
+  if (!anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y)) return null;
+  const left = Math.max(
+    margin,
+    Math.min(anchor.x - cardSize.width / 2, viewport.width - cardSize.width - margin)
+  );
+  const maxTop = Math.max(topMin, viewport.height - cardSize.height - margin);
+  const top = Math.max(topMin, Math.min(anchor.y - cardSize.height - gap, maxTop));
+  return { left, top };
+}
+
 export function nextVolumeCardState({ folder, animating = false, pulled = false, paused = false } = {}) {
   return folder && !animating && !pulled && !paused ? 'show' : 'hide';
 }
@@ -36,15 +56,38 @@ function text(tag, className, value) {
 }
 
 export class VolumeCard {
-  constructor(element, { onOpen } = {}) {
+  constructor(element, { onOpen, onHoverChange } = {}) {
     this.element = element;
     this.onOpen = onOpen;
+    this.onHoverChange = onHoverChange;
     this.point = null;
+    this.anchor = null;
     this._folder = null;
+    this.isHovered = false;
+
+    if (this.element) {
+      this.element.addEventListener('pointerenter', () => {
+        if (!this.element.classList.contains('visible')) return;
+        this.isHovered = true;
+        this.onHoverChange?.(true);
+      });
+      this.element.addEventListener('pointerleave', () => {
+        this.isHovered = false;
+        this.onHoverChange?.(false);
+      });
+      this.element.addEventListener('click', (event) => {
+        if (!this._folder) return;
+        event.stopPropagation();
+        const folder = this._folder;
+        this.hide();
+        this.onOpen?.(folder);
+      });
+    }
   }
 
-  show(data, point) {
+  show(data, point, anchor = null) {
     this.point = point;
+    this.anchor = anchor;
     const sameFolder = this._folder === data.folder && this.element.classList.contains('visible');
     this._folder = data.folder;
     if (!sameFolder) {
@@ -70,25 +113,30 @@ export class VolumeCard {
       action.textContent = 'Open Volume →';
       action.addEventListener('click', (event) => {
         event.stopPropagation();
-        this.onOpen?.(data.folder);
+        const folder = data.folder;
+        this.hide();
+        this.onOpen?.(folder);
       });
       this.element.appendChild(action);
       this.element.classList.add('visible');
       this.element.setAttribute('aria-hidden', 'false');
     }
-    this.move(point);
+    if (!this.isHovered) {
+      this.move(point, anchor);
+    }
   }
 
-  move(point) {
-    if (!point || !this.element.classList.contains('visible')) return;
+  move(point, anchor = this.anchor) {
+    if ((!point && !anchor) || !this.element.classList.contains('visible')) return;
     this.point = point;
+    this.anchor = anchor;
     const rect = this.element.getBoundingClientRect();
     const view = this.element.ownerDocument.defaultView;
-    const position = clampCardPosition(
-      point,
-      { width: rect.width, height: rect.height },
-      { width: view.innerWidth, height: view.innerHeight }
-    );
+    const viewport = { width: view.innerWidth, height: view.innerHeight };
+    const cardSize = { width: rect.width || 248, height: rect.height || 170 };
+    const position = anchor?.visible
+      ? positionAboveAnchor(anchor, cardSize, viewport)
+      : clampCardPosition(point, cardSize, viewport);
     if (!position) return;
     this.element.style.left = `${position.left}px`;
     this.element.style.top = `${position.top}px`;
@@ -96,7 +144,12 @@ export class VolumeCard {
 
   hide() {
     this.point = null;
+    this.anchor = null;
     this._folder = null;
+    if (this.isHovered) {
+      this.isHovered = false;
+      this.onHoverChange?.(false);
+    }
     this.element.classList.remove('visible');
     this.element.setAttribute('aria-hidden', 'true');
   }

@@ -3538,24 +3538,23 @@ body.map-mode .searchbox { visibility: hidden; }
   .feedback-card { padding: 24px 18px; }
 }
 
-/* ---------- Ink-in reveal ----------
-   Each freshly rendered page writes itself in: header, term, definition,
-   then the details, rising and sharpening in sequence. */
+/* ---------- Editorial settle reveal ----------
+   Freshly rendered page blocks settle softly into place without blur lag. */
 @keyframes ink-in {
-  from { opacity: 0; transform: translateY(12px); filter: blur(3px); }
-  to { opacity: 1; transform: none; filter: none; }
+  from { opacity: 0.15; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
 }
-@keyframes sheet-next { from { opacity: 0.2; transform: translateX(36px); } }
-@keyframes sheet-prev { from { opacity: 0.2; transform: translateX(-36px); } }
+@keyframes sheet-next { from { opacity: 0.25; transform: translateX(28px); } }
+@keyframes sheet-prev { from { opacity: 0.25; transform: translateX(-28px); } }
 @keyframes drawer-in { from { transform: translateX(100%); } }
 @keyframes fade-in { from { opacity: 0; } }
-.spread-book.ink-in .page > div > * { animation: ink-in 0.6s var(--ease) both; }
-.spread-book.ink-in .page > div > :nth-child(2) { animation-delay: 0.07s; }
-.spread-book.ink-in .page > div > :nth-child(3) { animation-delay: 0.14s; }
-.spread-book.ink-in .page > div > :nth-child(4) { animation-delay: 0.21s; }
-.spread-book.ink-in .page > div > :nth-child(n + 5) { animation-delay: 0.28s; }
-.spread-book.ink-in .page-right > div > * { animation-delay: 0.22s; }
-.spread-book.ink-in .page-right > div > :nth-child(n + 2) { animation-delay: 0.32s; }
+.spread-book.ink-in .page > div > * { animation: ink-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.spread-book.ink-in .page > div > :nth-child(2) { animation-delay: 0.03s; }
+.spread-book.ink-in .page > div > :nth-child(3) { animation-delay: 0.06s; }
+.spread-book.ink-in .page > div > :nth-child(4) { animation-delay: 0.09s; }
+.spread-book.ink-in .page > div > :nth-child(n + 5) { animation-delay: 0.12s; }
+.spread-book.ink-in .page-right > div > * { animation-delay: 0.08s; }
+.spread-book.ink-in .page-right > div > :nth-child(n + 2) { animation-delay: 0.12s; }
 
 .result-ask .ri-letter { color: var(--accent-2); }
 .result-ask .ri-letter .icon { width: 18px; height: 18px; }
@@ -4008,17 +4007,8 @@ body[data-shelf-mode="grid"] .hint {
 /* ==========================================================================
    Phase 2: Reading Desk Breadcrumb Bar, Inline Volume Filter & Hybrid Spread
    ========================================================================== */
-.book-spread {
-  transition: opacity 0.24s ease, visibility 0s linear 0.24s;
-}
-
-.book-spread.open {
-  transition: opacity 0.24s ease;
-}
-
 .spread-book {
   width: min(1020px, calc(100vw - 32px));
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .spread-header {
@@ -4917,12 +4907,32 @@ body {
 .volume-card {
   border: 1px solid rgba(222, 182, 108, 0.36);
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(31, 23, 15, 0.94), rgba(19, 14, 9, 0.95));
+  background: linear-gradient(180deg, rgba(31, 23, 15, 0.94), rgba(19, 14, 9, 0.96));
   color: #f6efe2;
   box-shadow:
     0 22px 52px rgba(0, 0, 0, 0.62),
     inset 0 1px 0 rgba(246, 219, 158, 0.16);
   backdrop-filter: blur(16px);
+  cursor: pointer;
+}
+
+.volume-card:hover {
+  border-color: rgba(240, 200, 122, 0.62);
+}
+
+/* Downward plaque caret pointing directly at the hovered book spine below */
+.volume-card::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: rgba(19, 14, 9, 0.96);
+  border-right: 1px solid rgba(222, 182, 108, 0.36);
+  border-bottom: 1px solid rgba(222, 182, 108, 0.36);
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
 }
 
 .volume-card-kicker {
@@ -5274,6 +5284,31 @@ body {
   box-shadow: inset 26px 0 36px -22px rgba(72, 52, 26, 0.32);
 }
 
+/* Match turning leaf to the Visual 2 ivory Reading Desk pages (no dark yellow ruled lines) */
+.flip-face {
+  background: linear-gradient(96deg, #ebe4d5 0%, #fdfcf9 18%, #faf8f3 88%, #efe9dc 100%);
+  box-shadow:
+    inset 22px 0 32px -18px rgba(72, 52, 26, 0.28),
+    0 12px 28px rgba(48, 32, 14, 0.18);
+}
+
+.flip-front {
+  border-radius: 2px 10px 10px 2px;
+}
+
+.flip-back {
+  background: linear-gradient(264deg, #ebe4d5 0%, #fdfcf9 18%, #faf8f3 88%, #efe9dc 100%);
+  border-radius: 10px 2px 2px 10px;
+  box-shadow:
+    inset -22px 0 32px -18px rgba(72, 52, 26, 0.28),
+    0 12px 28px rgba(48, 32, 14, 0.18);
+}
+
+.spread-pages.is-flipping .spread-crease {
+  width: 6px;
+  background: linear-gradient(90deg, transparent, rgba(58, 38, 16, 0.38), transparent);
+}
+
 /* Crisp Visual 2 card surfaces inside the right-hand interactive canvas */
 .desk-takeaways,
 .desk-collection-card,
@@ -5311,6 +5346,75 @@ body {
   box-shadow: 0 8px 24px rgba(58, 40, 18, 0.08);
 }
 
+.spread-foot-center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.spread-pager {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.spread-pager[hidden] {
+  display: none !important;
+}
+
+.spread-pager button {
+  font-family: var(--serif);
+  border: 0;
+  background: transparent;
+  color: #5a4326;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.spread-pager button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.spread-pager .pager-arrow {
+  width: 26px;
+  height: 26px;
+}
+
+.spread-pager .pager-arrow .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.spread-pager .pager-nums {
+  gap: 3px;
+}
+
+.spread-pager .pager-num {
+  min-width: 25px;
+  height: 25px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #5c4629;
+}
+
+.spread-pager .pager-num:hover:not(:disabled) {
+  background: rgba(90, 67, 38, 0.12);
+  color: #1f1b16;
+}
+
+.spread-pager .pager-num.current {
+  background: #3a2a12;
+  color: #fbf5e6;
+  opacity: 1;
+  box-shadow: 0 2px 5px rgba(58, 42, 18, 0.32);
+}
+
 .spread-nav,
 .spread-action {
   background: #f5f2eb;
@@ -5327,6 +5431,7 @@ body {
 
 #spread-counter {
   color: #5c5347;
+  white-space: nowrap;
 }
 
 .spread-action.pg-ask {
@@ -5623,6 +5728,34 @@ body {
   padding: calc(16px + var(--topbar-h, 62px) + 64px) clamp(18px, 4vw, 56px) 112px;
 }
 
+/* Search dropdown clears the floating 16px-offset topbar cleanly */
+.results {
+  top: calc(16px + var(--topbar-h, 62px) + 8px);
+}
+
+/* Knowledge Map toolbar & status clear the floating topbar and centered mode-pills */
+.graph-toolbar {
+  top: calc(16px + var(--topbar-h, 62px) + 10px);
+  left: 18px;
+  width: min(440px, calc(50vw - 185px));
+}
+
+.graph-status {
+  top: calc(16px + var(--topbar-h, 62px) + 60px);
+  left: 22px;
+}
+
+@media (max-width: 1220px) {
+  .graph-toolbar {
+    top: calc(16px + var(--topbar-h, 62px) + 58px);
+    width: min(460px, calc(100vw - 36px));
+  }
+
+  .graph-status {
+    top: calc(16px + var(--topbar-h, 62px) + 108px);
+  }
+}
+
 /* Site visitor footer in British Museum theme */
 .site-foot {
   color: #c5b396;
@@ -5755,6 +5888,18 @@ body {
     padding: calc(10px + var(--topbar-h, 102px) + 56px) 14px calc(136px + env(safe-area-inset-bottom));
   }
 
+  /* Mobile Knowledge Map clears both the floating topbar and mode-pills bar */
+  .graph-toolbar {
+    top: calc(10px + var(--topbar-h, 60px) + 54px);
+    left: 10px;
+    width: calc(100vw - 20px);
+  }
+
+  .graph-status {
+    top: calc(10px + var(--topbar-h, 60px) + 104px);
+    left: 14px;
+  }
+
   /* Mobile Reading Desk: full-width sheet, clean non-overlapping header & footer */
   .spread-book {
     width: 100%;
@@ -5805,8 +5950,19 @@ body {
   }
 
   .spread-foot {
-    padding: 6px 8px;
+    padding: 8px 10px;
     margin-top: 8px;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .spread-foot-center {
+    flex-direction: column;
+    gap: 4px;
+    order: 3;
+    flex: 1 0 100%;
+    padding-top: 4px;
+    border-top: 1px solid rgba(31, 27, 22, 0.08);
   }
 
   .results {

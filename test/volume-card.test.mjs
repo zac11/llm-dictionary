@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampCardPosition, nextVolumeCardState, volumeCardData } from '../src/volume-card.js';
+import { clampCardPosition, nextVolumeCardState, positionAboveAnchor, volumeCardData } from '../src/volume-card.js';
 
 test('volumeCardData returns deterministic alphabetical samples and live count', () => {
   const volume = { folder: 'a-b', label: 'A – B', letters: ['A', 'B'] };
@@ -26,6 +26,15 @@ test('clampCardPosition keeps cards within every viewport edge', () => {
   assert.deepEqual(clampCardPosition({ x: -40, y: -20 }, card, viewport), { left: 12, top: 12 });
   assert.deepEqual(clampCardPosition({ x: 990, y: 690 }, card, viewport), { left: 748, top: 568 });
   assert.equal(clampCardPosition(null, card, viewport), null);
+});
+
+test('positionAboveAnchor centers above spine top and stays clear of top bars and edges', () => {
+  const card = { width: 240, height: 150 };
+  const viewport = { width: 1440, height: 900 };
+  assert.deepEqual(positionAboveAnchor({ x: 400, y: 360 }, card, viewport), { left: 280, top: 202 });
+  assert.deepEqual(positionAboveAnchor({ x: 40, y: 180 }, card, viewport), { left: 12, top: 132 });
+  assert.deepEqual(positionAboveAnchor({ x: 1420, y: 360 }, card, viewport), { left: 1188, top: 202 });
+  assert.equal(positionAboveAnchor(null, card, viewport), null);
 });
 
 test('nextVolumeCardState hides for non-interactive library states', () => {

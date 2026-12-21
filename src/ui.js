@@ -68,6 +68,7 @@ export class UI {
     this._pageRight = $('page-right');
     this._flipLeaf = $('page-flip');
     this._counter = $('spread-counter');
+    this._pager = $('spread-pager');
     this._actions = $('spread-actions');
     this._helpModal = $('help-modal');
     this._shareMenu = $('share-menu');
@@ -330,6 +331,10 @@ export class UI {
     this._spreadBook.classList.toggle('mode-index', mode === 'index');
     this._spreadBook.classList.toggle('mode-entry', mode === 'entry');
     this._spreadBook.classList.toggle('mode-page', mode === 'page');
+    if (this._pager && mode !== 'index') {
+      this._pager.hidden = true;
+      this._pager.replaceChildren();
+    }
     this.closeShareMenu(); // the share anchor belongs to the page being replaced
     this._syncBackButton();
     this._syncBreadcrumbs();
@@ -596,22 +601,18 @@ export class UI {
       list.appendChild(li);
     });
 
-    // A long volume's contents span several sheets — draw the folio strip
-    // (page numbers + turn arrows) on the paper so paging is obvious.
-    if (this._indexPages > 1) this._appendIndexPager();
     this._resetScroll();
   }
 
-  /** Build the "turn the page" strip printed on the contents sheet. */
-  _appendIndexPager() {
-    const pager = document.createElement('div');
-    pager.className = 'idx-pager';
-    pager.setAttribute('role', 'group');
-    pager.setAttribute('aria-label', 'Contents pages');
+  /** Render the page-jump strip at the bottom of the book alongside "Contents · page X of Y". */
+  _renderFooterPager() {
+    if (!this._pager) return;
+    this._pager.replaceChildren();
+    if (this._indexPages <= 1) {
+      this._pager.hidden = true;
+      return;
+    }
 
-    // Jump + step controls around a sliding window of page numbers. Long
-    // volumes would overflow if every page got its own chip, so show at most
-    // WINDOW chips and offer « first / ‹ prev / next › / last » arrows.
     const mkArrow = (page, name, label, disabled) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -623,10 +624,6 @@ export class UI {
       b.addEventListener('click', () => this._gotoIndex(page));
       return b;
     };
-
-    const label = document.createElement('span');
-    label.className = 'pager-label';
-    label.textContent = 'page';
 
     const nums = document.createElement('span');
     nums.className = 'pager-nums';
@@ -641,7 +638,7 @@ export class UI {
       b.textContent = p + 1;
       b.setAttribute('aria-label', `Go to contents page ${p + 1}`);
       if (p === this._indexPage) {
-        b.disabled = true; // the current-page chip acts as a static marker
+        b.disabled = true;
         b.setAttribute('aria-current', 'page');
       }
       b.addEventListener('click', () => this._gotoIndex(p));
@@ -650,15 +647,12 @@ export class UI {
 
     const atFirst = this._indexPage === 0;
     const atLast = this._indexPage === this._indexPages - 1;
-    pager.append(
+    this._pager.append(
       mkArrow(0, 'chevrons-left', 'First contents page', atFirst),
-      mkArrow(this._indexPage - 1, 'chevron-left', 'Previous contents page', atFirst),
-      label,
       nums,
-      mkArrow(this._indexPage + 1, 'chevron-right', 'Next contents page', atLast),
       mkArrow(this._indexPages - 1, 'chevrons-right', 'Last contents page', atLast)
     );
-    this._pageRight.querySelector('.idx-right').appendChild(pager);
+    this._pager.hidden = false;
   }
 
   /** Turn a contents page (index mode pagination). */
@@ -685,6 +679,7 @@ export class UI {
   _syncIndexChrome() {
     this._counter.textContent =
       this._indexPages > 1 ? `Contents · page ${this._indexPage + 1} of ${this._indexPages}` : 'Contents';
+    this._renderFooterPager();
     this._syncSpreadNav();
   }
 
@@ -1751,9 +1746,10 @@ export class UI {
     });
   }
 
-  /** Paper page-turn: the leaf covers the right page, content swaps mid-flip. */
+  /** Paper page-turn: the leaf turns across the spread, swapping content smoothly mid-turn. */
   _flip(dir, swap, { short = false } = {}) {
     const leaf = this._flipLeaf;
+    const pages = this._spreadBook?.querySelector('.spread-pages');
     // the turning leaf needs the two-page spread; stacked layouts swap instantly
     const instant = this._reducedMotion || STACKED_QUERY.matches;
     if (instant || this._flipping) {
@@ -1762,20 +1758,23 @@ export class UI {
       return;
     }
     this._flipping = true;
-    const swapDelay = short ? 130 : 240;
-    const total = short ? 360 : 580;
+    const dur = short ? 420 : 620;
+    const swapDelay = Math.round(dur * 0.48);
+    const total = dur + 30;
+    pages?.classList.add('is-flipping');
     leaf.classList.remove('hidden');
     leaf.style.transition = 'none';
-    leaf.style.transform = dir === 'prev' ? 'rotateY(-179deg)' : 'rotateY(0deg)';
+    leaf.style.transform = dir === 'prev' ? 'rotateY(-180deg)' : 'rotateY(0deg)';
     leaf.getBoundingClientRect(); // force reflow so the start pose sticks
     requestAnimationFrame(() => {
-      leaf.style.transition = '';
-      leaf.style.transform = dir === 'prev' ? 'rotateY(0deg)' : 'rotateY(-179deg)';
+      leaf.style.transition = `transform ${dur}ms cubic-bezier(0.42, 0, 0.22, 1)`;
+      leaf.style.transform = dir === 'prev' ? 'rotateY(0deg)' : 'rotateY(-180deg)';
       setTimeout(() => {
         swap();
         this._reveal(dir);
       }, swapDelay);
       setTimeout(() => {
+        pages?.classList.remove('is-flipping');
         leaf.classList.add('hidden');
         leaf.style.transition = 'none';
         leaf.style.transform = 'rotateY(0deg)';
