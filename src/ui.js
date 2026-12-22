@@ -204,8 +204,8 @@ export class UI {
     });
 
     // While reading the header is hidden; a search shortcut brings it back
-    // until focus leaves the search box and its results.
-    this._search.addEventListener('blur', () => setTimeout(() => this._releaseSearch(), 0));
+    // until focus leaves the header and the results close.
+    this._search.closest('.topbar')?.addEventListener('focusout', () => setTimeout(() => this._releaseSearch(), 0));
 
     this._search.addEventListener('input', () => {
       this._syncSearchClear();
@@ -2096,7 +2096,7 @@ export class UI {
   }
 
   _releaseSearch() {
-    if (document.activeElement === this._search || this._results.classList.contains('open')) return;
+    if (this._search.closest('.topbar')?.contains(document.activeElement) || this._results.classList.contains('open')) return;
     document.body.classList.remove('search-summoned');
   }
 
