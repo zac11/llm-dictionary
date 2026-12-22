@@ -147,6 +147,7 @@ export class VolumeCard {
     if (!position) return;
     this.element.style.left = `${position.left}px`;
     this.element.style.top = `${position.top}px`;
+    this.element.classList.toggle('below', Boolean(anchor?.visible) && position.top > anchor.y);
   }
 
   hide() {
