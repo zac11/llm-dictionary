@@ -721,18 +721,20 @@ export class Library {
     };
   }
 
-  /** Project the top-center of a volume's spine for placing the hover plaque above the book. */
+  /** Project a volume's spine top (x, y) and foot (bottom) for placing the hover plaque clear of the books. */
   screenTopPointOf(folder) {
     const item = this.items.find((it) => it.vol.folder === folder);
     if (!item) return null;
     const v = new THREE.Vector3();
     item.mesh.getWorldPosition(v);
+    const foot = new THREE.Vector3(v.x, v.y - item.h / 2, v.z + BOOK_W / 2).project(this._camera);
     v.y += item.h / 2 + 0.06;
     v.project(this._camera);
     const rect = this._renderer.domElement.getBoundingClientRect();
     return {
       x: rect.left + ((v.x + 1) / 2) * rect.width,
       y: rect.top + ((1 - v.y) / 2) * rect.height,
+      bottom: rect.top + ((1 - foot.y) / 2) * rect.height,
       visible: v.z < 1,
     };
   }

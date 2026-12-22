@@ -27,6 +27,7 @@ export function clampCardPosition(point, cardSize, viewport, margin = 12) {
 /**
  * Center the hover card horizontally above the hovered spine's top edge so it
  * never covers adjacent spines and its "Open Volume" button sits right above the book.
+ * When the header leaves too little room there, hang it below the spine instead.
  */
 export function positionAboveAnchor(
   anchor,
@@ -40,8 +41,14 @@ export function positionAboveAnchor(
     Math.min(anchor.x - cardSize.width / 2, viewport.width - cardSize.width - margin)
   );
   const maxTop = Math.max(topMin, viewport.height - cardSize.height - margin);
-  const top = Math.max(topMin, Math.min(anchor.y - cardSize.height - gap, maxTop));
-  return { left, top };
+  const above = Math.max(topMin, Math.min(anchor.y - cardSize.height - gap, maxTop));
+  if (Number.isFinite(anchor.bottom)) {
+    const below = Math.min(anchor.bottom + gap, viewport.height - cardSize.height - margin);
+    const coveredAbove = Math.max(0, above + cardSize.height - anchor.y);
+    const coveredBelow = Math.max(0, anchor.bottom - below);
+    if (coveredBelow < coveredAbove) return { left, top: below };
+  }
+  return { left, top: above };
 }
 
 export function nextVolumeCardState({ folder, animating = false, pulled = false, paused = false } = {}) {
