@@ -199,8 +199,9 @@ export class UI {
     );
 
     $('search-clear').addEventListener('click', () => {
-      this._clearSearch();
+      // Focus first: clearing hides this button, and a summoned header would close with it
       this._search.focus();
+      this._clearSearch();
     });
 
     // While reading the header is hidden; a search shortcut brings it back
