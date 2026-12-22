@@ -140,6 +140,8 @@ export class ArchiveNav {
         entry.buttons[result.index]?.focus();
       } else if (result.action === 'close') {
         event.preventDefault();
+        // The menu owns this Escape; the book, map and search underneath stay as they are
+        event.stopPropagation();
         this.closeMenu(entry, { restoreFocus: true });
       }
     });
