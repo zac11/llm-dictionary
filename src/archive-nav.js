@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 
 const ACTIONS = [
   ['map', 'Knowledge Map', 'openMap', 'discover', 'network', 'See how every term connects'],
+  ['paths', 'Learning Paths', 'openPaths', 'discover', 'graduation-cap', 'Short guided routes through the terms'],
   ['random', 'Random Term', 'openRandomTerm', 'discover', 'shuffle', 'Pull a surprise volume'],
   ['daily', 'Term of the Day', 'openTermOfDay', 'discover', 'sun', "Today's featured entry"],
   ['recent', 'Recently Added', 'openRecentlyAdded', 'discover', 'clock', 'The newest entry on the shelf'],
@@ -139,6 +140,8 @@ export class ArchiveNav {
         entry.buttons[result.index]?.focus();
       } else if (result.action === 'close') {
         event.preventDefault();
+        // The menu owns this Escape; the book, map and search underneath stay as they are
+        event.stopPropagation();
         this.closeMenu(entry, { restoreFocus: true });
       }
     });

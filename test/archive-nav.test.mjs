@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { exploreActions, menuKeyAction } from '../src/archive-nav.js';
 
-test('exploreActions exposes the approved order without duplicate Learning Paths or split Request action', () => {
+test('exploreActions exposes the approved order including Learning Paths, without a split Request action', () => {
   const actions = exploreActions({});
   assert.deepEqual(actions.map(({ id, label, enabled }) => ({ id, label, enabled })), [
     { id: 'map', label: 'Knowledge Map', enabled: false },
+    { id: 'paths', label: 'Learning Paths', enabled: false },
     { id: 'random', label: 'Random Term', enabled: false },
     { id: 'daily', label: 'Term of the Day', enabled: false },
     { id: 'recent', label: 'Recently Added', enabled: false },
@@ -15,7 +16,7 @@ test('exploreActions exposes the approved order without duplicate Learning Paths
     { id: 'feedback', label: 'Feedback', enabled: false },
     { id: 'help', label: 'Help', enabled: false },
   ]);
-  assert.equal(actions.some(({ id }) => id === 'search' || id === 'ask' || id === 'paths' || id === 'request'), false);
+  assert.equal(actions.some(({ id }) => id === 'search' || id === 'ask' || id === 'request'), false);
 });
 
 test('exploreActions dispatches supplied callbacks and safely ignores missing ones', () => {

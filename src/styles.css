@@ -686,7 +686,6 @@ body.map-mode .site-foot {
   font-size: 12px;
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
 }
 
 /* ---------- Index (contents) pages ---------- */
@@ -2417,8 +2416,7 @@ body.map-mode .results { display: none; }
 /* The map owns the viewport: the archive card would otherwise float on top of
    the graph. */
 body.map-mode .archive-home { display: none; }
-/* The map has its own finder, so the library search steps aside. */
-body.map-mode .searchbox { visibility: hidden; }
+body.map-mode .archive-index { visibility: hidden; }
 .explore-nav { position: relative; }
 .explore-toggle {
   min-height: 40px;
@@ -2715,6 +2713,7 @@ body.map-mode .searchbox { visibility: hidden; }
 .ask-form { display: flex; gap: 10px; margin: 16px 0; }
 .ask-input {
   flex: 1;
+  min-width: 0;
   padding: 11px 13px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -3140,7 +3139,6 @@ body.map-mode .searchbox { visibility: hidden; }
     order: 3;
     flex: 1 0 100%;
   }
-  body.map-mode .topbar > .searchbox { display: none; }
   .brand {
     flex: 1 1 auto;
     gap: 11px;
@@ -3755,20 +3753,6 @@ body.map-mode .searchbox { visibility: hidden; }
   box-shadow: inset 0 0 0 1px rgba(230, 180, 92, 0.35);
 }
 
-.collections-nav {
-  position: relative;
-}
-
-.collections-menu {
-  min-width: 280px;
-}
-
-.collections-all-item {
-  border-top: 1px solid var(--line);
-  margin-top: 4px;
-  padding-top: 10px;
-}
-
 /* Hover-peek VolumeCard: allow clicking Open Volume button */
 .volume-card.visible {
   pointer-events: auto;
@@ -3990,10 +3974,6 @@ body[data-shelf-mode="grid"] .hint {
 }
 
 @media (max-width: 860px) {
-  .mode-pills,
-  .collections-nav {
-    display: none;
-  }
   .search-kbd {
     display: none;
   }
@@ -4635,6 +4615,36 @@ body {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   gap: 14px;
+  transition: opacity 0.25s ease;
+}
+
+/* The map, an opening book and an open page each own the full viewport and have
+   their own way back, so the header (and the mode pills inside it) step aside. */
+body.map-mode .topbar,
+body.opening .topbar,
+body.reading .topbar {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+
+body.reading.search-summoned .topbar {
+  z-index: 50;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease;
+}
+
+body.reading.search-summoned .mode-pills {
+  visibility: hidden;
+}
+
+body.opening .hint,
+body.opening .letter-nav,
+body.opening .view-switcher,
+body.opening .site-foot {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .topbar::before {
@@ -4762,10 +4772,6 @@ body {
   font-size: 12.5px;
 }
 
-.mode-pill-mobile {
-  display: none;
-}
-
 .mode-pill:hover {
   color: #fff8eb;
   background: rgba(255, 244, 218, 0.07);
@@ -4779,8 +4785,7 @@ body {
     0 2px 10px rgba(224, 178, 98, 0.18);
 }
 
-.explore-toggle,
-.collections-toggle {
+.explore-toggle {
   border: 1px solid rgba(222, 182, 108, 0.28);
   background: rgba(255, 246, 226, 0.07);
   color: #f3e9d6;
@@ -4792,22 +4797,17 @@ body {
 
 .explore-toggle:hover,
 .explore-toggle:focus-visible,
-.explore-toggle[aria-expanded='true'],
-.collections-toggle:hover,
-.collections-toggle:focus-visible,
-.collections-toggle[aria-expanded='true'] {
+.explore-toggle[aria-expanded='true'] {
   background: rgba(226, 180, 98, 0.18);
   border-color: rgba(236, 194, 114, 0.62);
   color: #fff9ed;
 }
 
-.explore-toggle .icon,
-.collections-toggle .icon {
+.explore-toggle .icon {
   color: #e4bc6f;
 }
 
-.explore-menu,
-.collections-menu {
+.explore-menu {
   background: rgba(24, 17, 12, 0.96);
   border: 1px solid rgba(222, 182, 108, 0.28);
   color: #f6efe2;
@@ -4871,10 +4871,6 @@ body {
   background: #e4bc6f;
   border-color: #e4bc6f;
   color: #1c1309;
-}
-
-.collections-all-item {
-  border-top-color: rgba(222, 182, 108, 0.16);
 }
 
 /* Search results dropdown in British Museum smoked-oak theme */
@@ -4966,7 +4962,7 @@ body {
 .hint {
   left: 24px;
   right: auto;
-  bottom: 20px;
+  bottom: 38px;
   transform: none;
   padding: 5px 11px;
   border: 1px solid rgba(222, 182, 108, 0.2);
@@ -4984,7 +4980,7 @@ body {
 }
 
 .letter-nav {
-  bottom: 16px;
+  bottom: 32px;
   border: 1px solid rgba(222, 182, 108, 0.28);
   background: rgba(22, 16, 11, 0.86);
   box-shadow:
@@ -5010,7 +5006,7 @@ body {
 
 .view-switcher {
   right: 24px;
-  bottom: 16px;
+  bottom: 34px;
   border: 1px solid rgba(222, 182, 108, 0.28);
   background: rgba(22, 16, 11, 0.88);
   box-shadow:
@@ -5733,27 +5729,21 @@ body {
   top: calc(16px + var(--topbar-h, 62px) + 8px);
 }
 
-/* Knowledge Map toolbar & status clear the floating topbar and centered mode-pills */
+/* The header is hidden in the Knowledge Map, so its own toolbar owns the top edge */
 .graph-toolbar {
-  top: calc(16px + var(--topbar-h, 62px) + 10px);
+  top: 16px;
   left: 18px;
-  width: min(440px, calc(50vw - 185px));
 }
 
 .graph-status {
-  top: calc(16px + var(--topbar-h, 62px) + 60px);
+  top: 68px;
   left: 22px;
 }
 
-@media (max-width: 1220px) {
-  .graph-toolbar {
-    top: calc(16px + var(--topbar-h, 62px) + 58px);
-    width: min(460px, calc(100vw - 36px));
-  }
-
-  .graph-status {
-    top: calc(16px + var(--topbar-h, 62px) + 108px);
-  }
+/* Keep the longer Explore dropdown reachable on short laptop screens */
+.explore-menu {
+  max-height: calc(100dvh - var(--topbar-h, 62px) - 40px);
+  overflow-y: auto;
 }
 
 /* Site visitor footer in British Museum theme */
@@ -5784,10 +5774,6 @@ body {
     background: linear-gradient(180deg, rgba(28, 20, 14, 0.92), rgba(18, 13, 9, 0.95));
   }
 
-  .collections-nav {
-    display: none;
-  }
-
   /* Compact single-row mode pill bar tucked right below the mobile topbar */
   .mode-pills {
     display: inline-flex;
@@ -5804,15 +5790,6 @@ body {
     font-size: 12px;
   }
 
-  .mode-pill-mobile {
-    display: inline-flex;
-  }
-
-  body.reading .mode-pills {
-    opacity: 0;
-    pointer-events: none;
-  }
-
   /* Full-height mobile Explore drawer — sits cleanly above mode-pills & topbar */
   .explore-nav {
     z-index: 62;
@@ -5825,6 +5802,7 @@ body {
     bottom: 0;
     left: auto;
     width: min(340px, 88vw);
+    max-height: none;
     z-index: 64;
     border-radius: 22px 0 0 22px;
     background: #1a130d;
@@ -5843,20 +5821,40 @@ body {
     display: flex;
   }
 
-  /* Mobile 3D British Museum shelf floats cleanly over the full Reading Room dome backdrop */
+  /* The shelf fills the space between the mode pills and the bottom controls */
   #scene-container {
     top: calc(10px + var(--topbar-h, 102px) + 46px);
-    height: 50vh;
-    min-height: 296px;
+    bottom: calc(154px + env(safe-area-inset-bottom));
+    height: auto;
+    min-height: 220px;
   }
 
   #scene-container::after {
     display: none;
   }
 
+  /* Bottom controls stack in fixed tiers: reader count, view switcher, volume rail, hint */
+  .view-switcher {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    bottom: calc(30px + env(safe-area-inset-bottom));
+  }
+
+  .letter-nav {
+    left: 12px;
+    right: 12px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    transform: none;
+    max-width: none;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
   .hint {
-    top: calc(10px + var(--topbar-h, 102px) + 46px + max(50vh, 296px) + 10px);
-    bottom: auto;
+    top: auto;
+    bottom: calc(128px + env(safe-area-inset-bottom));
     left: 50%;
     right: auto;
     transform: translateX(-50%);
@@ -5865,38 +5863,35 @@ body {
     text-align: center;
   }
 
-  /* Separate vertical tiers for bottom controls so #view-switcher NEVER overlaps #letter-nav */
-  .letter-nav {
-    left: 12px;
-    right: 12px;
-    bottom: calc(64px + env(safe-area-inset-bottom));
-    transform: none;
-    max-width: none;
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .view-switcher {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    bottom: calc(12px + env(safe-area-inset-bottom));
+  /* List and Grid already are the A–Z index, so the rail would only cover cards */
+  body:not([data-shelf-mode='3d']) .letter-nav {
+    display: none;
   }
 
   .archive-index {
-    padding: calc(10px + var(--topbar-h, 102px) + 56px) 14px calc(136px + env(safe-area-inset-bottom));
+    padding: calc(10px + var(--topbar-h, 102px) + 56px) 14px calc(92px + env(safe-area-inset-bottom));
   }
 
-  /* Mobile Knowledge Map clears both the floating topbar and mode-pills bar */
+  /* Fade cards out behind the floating header and the bottom controls */
+  body:not([data-shelf-mode='3d']):not(.map-mode)::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 17;
+    background:
+      linear-gradient(180deg, #120c08 calc(var(--topbar-h, 102px) + 30px), transparent calc(var(--topbar-h, 102px) + 64px)),
+      linear-gradient(0deg, #0d0906 44px, transparent 96px);
+    pointer-events: none;
+  }
+
   .graph-toolbar {
-    top: calc(10px + var(--topbar-h, 60px) + 54px);
+    top: calc(10px + env(safe-area-inset-top));
     left: 10px;
     width: calc(100vw - 20px);
   }
 
   .graph-status {
-    top: calc(10px + var(--topbar-h, 60px) + 104px);
+    top: calc(60px + env(safe-area-inset-top));
     left: 14px;
   }
 
@@ -6021,3 +6016,122 @@ body {
   }
 }
 
+@media (max-width: 360px) {
+  .brand-text h1 {
+    font-size: 16px;
+  }
+
+  .explore-toggle {
+    padding: 0 10px;
+  }
+
+  .mode-pill {
+    padding: 6px 12px;
+  }
+}
+
+/* Landscape phones: one header row, one bottom row, and a single-row reader header/footer */
+@media (max-height: 500px) and (min-width: 480px) and (orientation: landscape) {
+  .brand-text {
+    display: none;
+  }
+
+  .brand {
+    flex: 0 0 auto;
+  }
+
+  .topbar {
+    flex-wrap: nowrap;
+    top: 8px;
+    padding: 6px 10px;
+  }
+
+  .topbar > .searchbox {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .mode-pills {
+    position: static;
+    order: 0;
+    flex: none;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .hint,
+  .site-foot {
+    display: none;
+  }
+
+  .letter-nav {
+    left: 12px;
+    right: 190px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    transform: none;
+    max-width: none;
+    justify-content: flex-start;
+  }
+
+  .view-switcher {
+    left: auto;
+    right: 12px;
+    transform: none;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  #scene-container {
+    top: calc(8px + var(--topbar-h, 54px) + 4px);
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    height: auto;
+    min-height: 0;
+  }
+
+  .archive-index {
+    padding-top: calc(8px + var(--topbar-h, 54px) + 16px);
+    padding-bottom: 64px;
+  }
+
+  body:not([data-shelf-mode='3d']):not(.map-mode)::after {
+    background: linear-gradient(180deg, #120c08 var(--topbar-h, 54px), transparent calc(var(--topbar-h, 54px) + 26px));
+  }
+
+  .graph-toolbar {
+    width: min(440px, 50vw);
+  }
+
+  .graph-detail {
+    left: auto;
+    width: min(340px, 42vw);
+    max-height: calc(100dvh - 20px);
+  }
+
+  .spread-header {
+    grid-template-columns: 1fr minmax(140px, 220px) auto;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+  }
+
+  .spread-filter-wrap {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .spread-close {
+    grid-column: 3;
+  }
+
+  .spread-foot {
+    flex-wrap: nowrap;
+    padding: 4px 8px;
+  }
+
+  .spread-foot-center {
+    flex-flow: row nowrap;
+    order: 0;
+    flex: 1 1 auto;
+    padding-top: 0;
+    border-top: 0;
+  }
+}

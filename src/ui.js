@@ -199,9 +199,14 @@ export class UI {
     );
 
     $('search-clear').addEventListener('click', () => {
-      this._clearSearch();
+      // Focus first: clearing hides this button, and a summoned header would close with it
       this._search.focus();
+      this._clearSearch();
     });
+
+    // While reading the header is hidden; a search shortcut brings it back
+    // until focus leaves the header and the results close.
+    this._search.closest('.topbar')?.addEventListener('focusout', () => setTimeout(() => this._releaseSearch(), 0));
 
     this._search.addEventListener('input', () => {
       this._syncSearchClear();
@@ -248,14 +253,14 @@ export class UI {
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        this._search.focus();
+        this._summonSearch();
         this._search.select();
         return;
       }
       const tag = document.activeElement?.tagName;
       if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
         e.preventDefault();
-        this._search.focus();
+        this._summonSearch();
       }
     });
 
@@ -2086,9 +2091,20 @@ export class UI {
     if (pick) pick.click();
   }
 
+  _summonSearch() {
+    if (document.body.classList.contains('reading')) document.body.classList.add('search-summoned');
+    this._search.focus();
+  }
+
+  _releaseSearch() {
+    if (this._search.closest('.topbar')?.contains(document.activeElement) || this._results.classList.contains('open')) return;
+    document.body.classList.remove('search-summoned');
+  }
+
   _closeResults() {
     this._results.classList.remove('open');
     this._resultItems = [];
+    this._releaseSearch();
   }
 
   /** Show the ✕ only when there is something to clear (never overlaps a hint). */
@@ -2111,6 +2127,10 @@ export class UI {
       return this._clearSearch();
     }
     if (this._results.classList.contains('open')) return this._closeResults();
+    // A search summoned over the book is dismissed before Esc reaches the reader
+    if (document.body.classList.contains('search-summoned') && this._search.closest('.topbar')?.contains(document.activeElement)) {
+      return document.activeElement.blur();
+    }
     if (this.isSpreadOpen()) {
       if (this._mode === 'entry' && this._folder) {
         // first Esc returns to the book's contents page
