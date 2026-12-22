@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { letterColor, volumeFinish } from './palette.js';
 import { TweenRunner, easeInOutCubic, easeOutCubic, springStep } from './anim.js';
-import { makeSpineTexture, fillerSpineTexture, creamTexture, woodTexture, softShadowTexture } from './textures.js';
+import { makeSpineTexture, fillerSpineTexture, creamTexture, woodTexture, softShadowTexture, contactShadowTexture } from './textures.js';
 import { AnimatedBook, W as BOOK_W, SLIDE } from './book3d.js';
 import { currentSceneEnvironment, parallaxOffset, selectSceneProfile } from './scene-quality.js';
 import { nextVolumeCardState } from './volume-card.js';
@@ -25,7 +25,10 @@ const SLOT_Z = SHELF_FRONT_Z - 0.16 - BOOK_W / 2;
 // Framed slightly back and lower so the domed Reading Room skylight rises above
 // the carved oak cornice and the emerald banker's lamps glow on both flanks.
 const OVERVIEW_POSE = { pos: [0, 0.42, 15.2], target: [0, 0.22, -0.4] };
-const PORTRAIT_DROP = 1.7;
+const LOWER_TIER_H = 2.6;
+const PLINTH_H = 0.52;
+const CABINET_MIN_H = 0.9;
+const CABINET_MAX_H = 3.2;
 const READING_POSE = { pos: [0, -0.35, 6.2], target: [0, -0.55, 2.2] };
 const HOVER_PEEK_DISTANCE = BOOK_W * 0.28; // slides ~28% forward with subtle natural lean
 
@@ -61,10 +64,11 @@ export class Library {
       0.1,
       100
     );
+    this._fitCamera();
     const initialPose = this._poseFor(OVERVIEW_POSE);
     this._camBasePos = new THREE.Vector3(...initialPose.pos);
     this._camTarget = new THREE.Vector3(...initialPose.target);
-    this._camera.position.set(0, 0.55, initialPose.pos[2] + 1.4);
+    this._camera.position.set(0, initialPose.pos[1] + 0.13, initialPose.pos[2] + 1.4);
     this._camera.lookAt(this._camTarget);
 
     this._parallaxTarget = { yaw: 0, pitch: 0 };
@@ -148,7 +152,7 @@ export class Library {
     const innerH = BOOK_HEIGHT + 0.46;
     const pilasterW = 0.54;
     const shelfThick = 0.28;
-    const lowerTierH = 2.6;
+    const lowerTierH = LOWER_TIER_H;
     const outerW = innerW + pilasterW * 2;
     const centerY = SHELF_BOTTOM_Y + innerH / 2;
     const boardZ = SHELF_FRONT_Z - SHELF_DEPTH / 2;
@@ -264,6 +268,107 @@ export class Library {
     );
     wallShadow.position.set(0, columnCenterY - 0.15, SHELF_FRONT_Z - SHELF_DEPTH - 0.06);
     group.add(wallShadow);
+
+    // crownY leaves clearance for the cornice, which overhangs towards the camera
+    this._case = { crownY: topShelfY + 1.15, crownW: outerW + 0.96, tierY: topShelfY - totalColumnH };
+    this._buildBase({ add, group, innerW, outerW, pilasterW, boardZ, oakMain, oakCarved, oakDark, backPanelMat, antiqueBrass });
+  }
+
+  /** Cupboard, plinth and floor shadow that stand the bookcase on the Reading Room floor. */
+  _buildBase({ add, group, innerW, outerW, pilasterW, boardZ, oakMain, oakCarved, oakDark, backPanelMat, antiqueBrass }) {
+    const tierY = this._case.tierY;
+    add(outerW + 0.1, 0.2, SHELF_DEPTH + 0.12, 0, tierY - 0.02, boardZ + 0.06, oakMain);
+    add(innerW, 0.04, SHELF_DEPTH - 0.3, 0, tierY + 0.09, boardZ - 0.15, backPanelMat);
+
+    const cabinet = new THREE.Group();
+    group.add(cabinet);
+    // Cupboard pieces are unit-height boxes: [mesh, trim], where trim is the height left clear of the doors' rails
+    const stretch = [];
+    const addTall = (w, trim, d, x, z, mat) => {
+      const m = add(w, 1, d, x, 0, z, mat);
+      cabinet.add(m);
+      stretch.push([m, trim]);
+    };
+    addTall(outerW, 0, SHELF_DEPTH, 0, boardZ, oakDark);
+    for (const side of [-1, 1]) {
+      const px = side * (innerW / 2 + pilasterW / 2);
+      addTall(pilasterW, 0, SHELF_DEPTH + 0.08, px, boardZ + 0.04, oakCarved);
+      addTall(pilasterW * 0.62, 0.5, 0.06, px, SHELF_FRONT_Z + 0.1, oakDark);
+    }
+    const doors = 4;
+    const doorW = innerW / doors;
+    const knobs = [];
+    for (let i = 0; i < doors; i++) {
+      const x = -innerW / 2 + doorW * (i + 0.5);
+      addTall(doorW - 0.1, 0.24, 0.08, x, SHELF_FRONT_Z + 0.04, oakMain);
+      addTall(doorW - 0.62, 0.8, 0.05, x, SHELF_FRONT_Z + 0.08, oakDark);
+      addTall(doorW - 0.8, 0.98, 0.05, x, SHELF_FRONT_Z + 0.11, oakCarved);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), antiqueBrass);
+      knob.position.set(x + (i % 2 ? -1 : 1) * (doorW / 2 - 0.19), 0, SHELF_FRONT_Z + 0.14);
+      cabinet.add(knob);
+      knobs.push(knob);
+    }
+
+    const plinth = new THREE.Group();
+    group.add(plinth);
+    plinth.add(
+      add(outerW + 0.2, 0.14, SHELF_DEPTH + 0.2, 0, PLINTH_H - 0.07, boardZ + 0.1, oakCarved),
+      add(outerW + 0.44, PLINTH_H - 0.14, SHELF_DEPTH + 0.4, 0, (PLINTH_H - 0.14) / 2, boardZ + 0.2, oakMain)
+    );
+    const floorShadow = (w, d, opacity) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, d),
+        new THREE.MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, opacity, depthWrite: false })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(0, 0.01, boardZ + 0.2);
+      plinth.add(m);
+    };
+    floorShadow(outerW + 6, SHELF_DEPTH + 9, 0.85);
+    floorShadow(outerW + 5, SHELF_DEPTH + 3.4, 0.95);
+
+    this._base = { cabinet, plinth, stretch, knobs };
+    this._setCabinetHeight(0);
+  }
+
+  _setCabinetHeight(height) {
+    const { cabinet, plinth, stretch, knobs } = this._base;
+    const { tierY } = this._case;
+    cabinet.visible = height > 0;
+    for (const [mesh, trim] of stretch) {
+      mesh.scale.y = Math.max(0.01, height - trim);
+      mesh.position.y = tierY - height / 2;
+    }
+    for (const knob of knobs) knob.position.y = tierY - height / 2;
+    plinth.position.y = tierY - height - PLINTH_H;
+  }
+
+  /**
+   * Fit the bookcase between the container's top and bottom padding with its
+   * plinth on the bottom edge, growing the cupboard when there is height to spare.
+   */
+  _frameOverview() {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (!w || !h) return;
+    const style = getComputedStyle(this.container);
+    const top = parseFloat(style.paddingTop) || 0;
+    const foot = h - (parseFloat(style.paddingBottom) || 0);
+    const room = Math.max(80, foot - top);
+    const { crownY, crownW, tierY } = this._case;
+    const minH = crownY - tierY + PLINTH_H;
+
+    const halfTan = Math.tan((this._camera.fov * Math.PI) / 360);
+    const scaleAt = (z) => h / (2 * halfTan * (z - SHELF_FRONT_Z));
+    const scale = Math.min(scaleAt(OVERVIEW_POSE.pos[2]), (w * 0.95) / crownW, room / minH);
+    const spare = Math.min(CABINET_MAX_H, room / scale - minH);
+    const cabinetH = spare >= CABINET_MIN_H ? spare : 0;
+    this._setCabinetHeight(cabinetH);
+
+    const footY = tierY - cabinetH - PLINTH_H;
+    const y = footY + (foot - h / 2) / scale;
+    const z = SHELF_FRONT_Z + h / (2 * halfTan * scale);
+    this._overview = { pos: [0, y, z], target: [0, y, OVERVIEW_POSE.target[2]] };
   }
 
   _buildVolumes() {
@@ -487,19 +592,7 @@ export class Library {
   // ---------------- camera ----------------
   _poseFor(pose) {
     const aspect = this._camera.aspect || 1.6;
-    if (pose === OVERVIEW_POSE && aspect < 1.55) {
-      // Portrait: move in until the shelf spans the width, and drop the camera
-      // so the shelf sits mid-frame instead of in the lower half.
-      const t = Math.min(1, (1.55 - aspect) / 0.35);
-      const dolly = 1 - 0.09 * t;
-      const drop = PORTRAIT_DROP * t;
-      const [px, py, pz] = pose.pos;
-      const [tx, ty, tz] = pose.target;
-      return {
-        pos: [px, ty + (py - ty) * dolly - drop, tz + (pz - tz) * dolly],
-        target: [tx, ty - drop, tz],
-      };
-    }
+    if (pose === OVERVIEW_POSE) return this._overview || pose;
     const k = aspect >= 1.55 ? 1 : Math.min(1.24, 1.32 / aspect);
     if (k === 1) return pose;
     const pos = new THREE.Vector3(...pose.pos);
@@ -628,23 +721,25 @@ export class Library {
     };
   }
 
-  /** Project the top-center of a volume's spine for placing the hover plaque above the book. */
+  /** Project a volume's spine top (x, y) and foot (bottom) for placing the hover plaque clear of the books. */
   screenTopPointOf(folder) {
     const item = this.items.find((it) => it.vol.folder === folder);
     if (!item) return null;
     const v = new THREE.Vector3();
     item.mesh.getWorldPosition(v);
+    const foot = new THREE.Vector3(v.x, v.y - item.h / 2, v.z + BOOK_W / 2).project(this._camera);
     v.y += item.h / 2 + 0.06;
     v.project(this._camera);
     const rect = this._renderer.domElement.getBoundingClientRect();
     return {
       x: rect.left + ((v.x + 1) / 2) * rect.width,
       y: rect.top + ((1 - v.y) / 2) * rect.height,
+      bottom: rect.top + ((1 - foot.y) / 2) * rect.height,
       visible: v.z < 1,
     };
   }
 
-  _resize() {
+  _fitCamera() {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     if (!w || !h) return;
@@ -659,6 +754,14 @@ export class Library {
     }
     this._camera.fov = fov;
     this._camera.updateProjectionMatrix();
+    this._frameOverview();
+  }
+
+  _resize() {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (!w || !h) return;
+    this._fitCamera();
     this._renderer.setSize(w, h);
 
     if (!this._pulled && !this.anim.busy) {

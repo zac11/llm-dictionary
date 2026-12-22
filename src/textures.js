@@ -27,6 +27,17 @@ export function softShadowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+/** Rounded-rectangle shadow for the floor under a boxy piece of furniture. */
+export function contactShadowTexture() {
+  const { c, ctx } = makeCanvas(512, 256);
+  ctx.shadowColor = '#000';
+  ctx.shadowBlur = 48;
+  // Draw off-canvas so only the blurred shadow lands on the texture
+  ctx.shadowOffsetX = 1024;
+  ctx.fillRect(70 - 1024, 60, 372, 136);
+  return new THREE.CanvasTexture(c);
+}
+
 export function creamTexture() {
   const { c, ctx } = makeCanvas(64, 64);
   ctx.fillStyle = '#e6d9bb';

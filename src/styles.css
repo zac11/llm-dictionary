@@ -4585,15 +4585,26 @@ body[data-shelf-mode="grid"] .hint {
 body {
   background:
     radial-gradient(1100px 680px at 50% 42%, rgba(28, 19, 12, 0.14) 0%, rgba(14, 9, 6, 0.56) 72%, rgba(8, 5, 3, 0.84) 100%),
-    url('/reading-room-bg.jpg') center top / cover no-repeat fixed,
+    url('/reading-room-bg.jpg') center bottom / cover no-repeat fixed,
     #140d08;
   color: #f6efe2;
+}
+
+/* The bookcase is framed inside this padding: crown at the top edge, plinth on the bottom edge */
+#scene-container {
+  box-sizing: border-box;
+  padding: calc(16px + var(--topbar-h, 62px) + 56px) 0 92px;
+}
+
+#scene-container canvas {
+  position: absolute;
+  inset: 0;
 }
 
 #scene-container.library-fallback {
   background:
     radial-gradient(900px 560px at 50% 45%, rgba(22, 15, 10, 0.12), rgba(10, 7, 4, 0.72) 85%),
-    url('/reading-room-bg.jpg') center top / cover no-repeat;
+    url('/reading-room-bg.jpg') center bottom / cover no-repeat;
 }
 
 /* Floating smoked-oak museum glass top command bar (Option 1).
@@ -4931,6 +4942,13 @@ body.opening .site-foot {
   pointer-events: none;
 }
 
+.volume-card.below::after {
+  top: -6px;
+  bottom: auto;
+  background: rgba(31, 23, 15, 0.94);
+  transform: translateX(-50%) rotate(225deg);
+}
+
 .volume-card-kicker {
   color: #e6bf72;
 }
@@ -4972,6 +4990,16 @@ body.opening .site-foot {
   backdrop-filter: blur(10px);
   color: #d3c2a6;
   font: 500 11.5px var(--sans);
+}
+
+/* Short windows: keep the hover card small enough to clear the spines */
+@media (max-height: 680px) {
+  .volume-card-samples { display: none; }
+}
+
+/* The centred volume rail reaches the hint below this width */
+@media (min-width: 861px) and (max-width: 1180px) {
+  .hint { display: none; }
 }
 
 .hint-dot {
@@ -5034,7 +5062,7 @@ body.opening .site-foot {
   padding: calc(16px + var(--topbar-h, 62px) + 64px) clamp(18px, 4vw, 56px) 112px;
   background:
     linear-gradient(180deg, rgba(16, 11, 7, 0.86) 0%, rgba(18, 12, 8, 0.92) 55%, rgba(12, 8, 5, 0.96) 100%),
-    url('/reading-room-bg.jpg') center top / cover no-repeat fixed;
+    url('/reading-room-bg.jpg') center bottom / cover no-repeat fixed;
 }
 
 .archive-index-head h2 {
@@ -5823,10 +5851,9 @@ body.opening .site-foot {
 
   /* The shelf fills the space between the mode pills and the bottom controls */
   #scene-container {
-    top: calc(10px + var(--topbar-h, 102px) + 46px);
-    bottom: calc(154px + env(safe-area-inset-bottom));
+    inset: 0;
     height: auto;
-    min-height: 220px;
+    padding: calc(10px + var(--topbar-h, 102px) + 56px) 0 calc(166px + env(safe-area-inset-bottom));
   }
 
   #scene-container::after {
@@ -6082,10 +6109,7 @@ body.opening .site-foot {
   }
 
   #scene-container {
-    top: calc(8px + var(--topbar-h, 54px) + 4px);
-    bottom: calc(60px + env(safe-area-inset-bottom));
-    height: auto;
-    min-height: 0;
+    padding: calc(8px + var(--topbar-h, 54px) + 10px) 0 calc(66px + env(safe-area-inset-bottom));
   }
 
   .archive-index {

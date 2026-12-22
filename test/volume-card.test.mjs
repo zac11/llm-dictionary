@@ -44,3 +44,10 @@ test('nextVolumeCardState hides for non-interactive library states', () => {
   assert.equal(nextVolumeCardState({ folder: 'a-b', pulled: true }), 'hide');
   assert.equal(nextVolumeCardState({ folder: 'a-b', paused: true }), 'hide');
 });
+
+test('positionAboveAnchor hangs the card below the spine when the header leaves no room above', () => {
+  const card = { width: 250, height: 190 };
+  const viewport = { width: 1440, height: 900 };
+  assert.deepEqual(positionAboveAnchor({ x: 700, y: 268, bottom: 525 }, card, viewport), { left: 575, top: 533 });
+  assert.deepEqual(positionAboveAnchor({ x: 700, y: 400, bottom: 660 }, card, viewport), { left: 575, top: 202 });
+});
