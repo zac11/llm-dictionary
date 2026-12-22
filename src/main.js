@@ -8,7 +8,6 @@ import { ArchiveNav, exploreActions } from './archive-nav.js';
 import { parseAppLocation } from './navigation.js';
 import { ArchiveHome } from './archive-home.js';
 import { defaultViewMode, discoveryTarget, normalizeViewMode } from './archive-discovery.js';
-import { collections } from './collections.js';
 import { letterColor } from './palette.js';
 import { canCreateWebGL, createLibraryFacade, renderMode } from './render-capability.js';
 import { MotionPreference } from './motion-preference.js';
@@ -22,10 +21,11 @@ const volumeCard = new VolumeCard(document.getElementById('volume-card'), {
 const volumesByFolder = new Map(volumes.map((volume) => [volume.folder, volume]));
 const motionPreference = new MotionPreference(window.matchMedia('(prefers-reduced-motion: reduce)'));
 let ui;
-// One action list drives the Explore menu. Learning Paths lives in its own
-// top-bar control, and missing-term suggestions + full entries are unified in Contribute.
+// One action list drives the Explore menu. Missing-term suggestions and
+// full entries are unified in Contribute.
 const archiveActions = exploreActions({
   openMap: () => (state.view === 'map' ? closeMap() : openMap()),
+  openPaths: () => openPage(() => ui.openCollections()),
   openRandomTerm: () => openRandomTerm(),
   openTermOfDay: () => archiveHome.openTermOfDay(),
   openRecentlyAdded: () => archiveHome.openRecentlyAdded(),
@@ -109,7 +109,7 @@ const archiveHome = new ArchiveHome(document.getElementById('archive-home'), {
   onOpenTerm: (slug) => openTermRitual(slug),
 });
 
-// ---------- Command bar: Mode pills, Learning Paths dropdown, 3D | List | Grid ----------
+// ---------- Command bar: Mode pills, 3D | List | Grid ----------
 const modePills = [...document.querySelectorAll('#mode-pills .mode-pill')];
 function syncModePills() {
   const askOpen = Boolean(document.getElementById('ask-view')?.classList.contains('open'));
@@ -134,79 +134,8 @@ for (const pill of modePills) {
     } else if (mode === 'ask') {
       if (askView?.classList.contains('open')) closeAsk();
       else openAsk();
-    } else if (mode === 'paths') {
-      if (askView?.classList.contains('open')) closeAsk();
-      openPage(() => ui.openCollections());
     }
     syncModePills();
-  });
-}
-
-const collectionsToggle = document.getElementById('collections-toggle');
-const collectionsMenu = document.getElementById('collections-menu');
-if (collectionsToggle && collectionsMenu) {
-  const closeCollectionsMenu = () => {
-    collectionsMenu.hidden = true;
-    collectionsToggle.setAttribute('aria-expanded', 'false');
-  };
-  const renderCollectionsMenu = () => {
-    collectionsMenu.replaceChildren();
-    const heading = document.createElement('p');
-    heading.className = 'explore-menu-group';
-    heading.textContent = 'Curated Learning Paths';
-    collectionsMenu.appendChild(heading);
-
-    for (const col of collections) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'explore-menu-item';
-      btn.setAttribute('role', 'menuitem');
-      const body = document.createElement('span');
-      body.className = 'explore-menu-text';
-      const label = document.createElement('span');
-      label.className = 'explore-menu-label';
-      label.textContent = col.title;
-      const desc = document.createElement('span');
-      desc.className = 'explore-menu-desc';
-      desc.textContent = `${col.terms.length} terms · ${col.description}`;
-      body.append(label, desc);
-      btn.appendChild(body);
-      btn.addEventListener('click', () => {
-        closeCollectionsMenu();
-        openPage(() => ui.openCollection(col.id));
-      });
-      collectionsMenu.appendChild(btn);
-    }
-
-    const allBtn = document.createElement('button');
-    allBtn.type = 'button';
-    allBtn.className = 'explore-menu-item collections-all-item';
-    allBtn.setAttribute('role', 'menuitem');
-    const allLabel = document.createElement('span');
-    allLabel.className = 'explore-menu-label';
-    allLabel.textContent = 'Browse all learning paths →';
-    allBtn.appendChild(allLabel);
-    allBtn.addEventListener('click', () => {
-      closeCollectionsMenu();
-      openPage(() => ui.openCollections());
-    });
-    collectionsMenu.appendChild(allBtn);
-  };
-  renderCollectionsMenu();
-
-  collectionsToggle.addEventListener('click', (event) => {
-    event.stopPropagation();
-    const opening = collectionsMenu.hidden;
-    collectionsMenu.hidden = !opening;
-    collectionsToggle.setAttribute('aria-expanded', String(opening));
-  });
-  document.addEventListener('pointerdown', (event) => {
-    if (!collectionsMenu.hidden && !collectionsMenu.contains(event.target) && !collectionsToggle.contains(event.target)) {
-      closeCollectionsMenu();
-    }
-  });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !collectionsMenu.hidden) closeCollectionsMenu();
   });
 }
 
@@ -361,6 +290,12 @@ let railAttentionTimer = null;
 function focusVolumeRail() {
   const first = document.querySelector('#letter-nav button:not(:disabled)');
   if (!first) return;
+  // Phones drop the rail in List/Grid, where the index itself is the A–Z browser.
+  if (!first.offsetParent) {
+    archiveIndexEl?.scrollTo({ top: 0 });
+    archiveIndexEl?.querySelector('.index-volume-open')?.focus({ preventScroll: true });
+    return;
+  }
   first.focus();
   first.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   // A focus ring is easy to miss when the click came from a menu, so flash the
@@ -646,11 +581,13 @@ async function openVolumeRitual(folder, { letter } = {}) {
     state.folder = folder;
     ui.setActiveVolume(folder, letter);
     if (state.shelfMode === '3d') {
+      document.body.classList.add('opening');
       await library.pullOutBook(folder);
       if (state.folder !== folder) return; // interrupted meanwhile
     }
     ui.openSpreadIndex(folder);
   } finally {
+    document.body.classList.remove('opening');
     state.busy = false;
   }
 }
@@ -680,12 +617,14 @@ async function openTermRitual(slug) {
       state.folder = vol.folder;
       ui.setActiveVolume(vol.folder, term.letter);
       if (state.shelfMode === '3d') {
+        document.body.classList.add('opening');
         await library.pullOutBook(vol.folder);
         if (state.folder !== vol.folder) return;
       }
     }
     ui.openEntry(slug, { from: 'ritual' });
   } finally {
+    document.body.classList.remove('opening');
     state.busy = false;
   }
 }

@@ -25,6 +25,7 @@ const SLOT_Z = SHELF_FRONT_Z - 0.16 - BOOK_W / 2;
 // Framed slightly back and lower so the domed Reading Room skylight rises above
 // the carved oak cornice and the emerald banker's lamps glow on both flanks.
 const OVERVIEW_POSE = { pos: [0, 0.42, 15.2], target: [0, 0.22, -0.4] };
+const PORTRAIT_DROP = 1.7;
 const READING_POSE = { pos: [0, -0.35, 6.2], target: [0, -0.55, 2.2] };
 const HOVER_PEEK_DISTANCE = BOOK_W * 0.28; // slides ~28% forward with subtle natural lean
 
@@ -486,6 +487,19 @@ export class Library {
   // ---------------- camera ----------------
   _poseFor(pose) {
     const aspect = this._camera.aspect || 1.6;
+    if (pose === OVERVIEW_POSE && aspect < 1.55) {
+      // Portrait: move in until the shelf spans the width, and drop the camera
+      // so the shelf sits mid-frame instead of in the lower half.
+      const t = Math.min(1, (1.55 - aspect) / 0.35);
+      const dolly = 1 - 0.09 * t;
+      const drop = PORTRAIT_DROP * t;
+      const [px, py, pz] = pose.pos;
+      const [tx, ty, tz] = pose.target;
+      return {
+        pos: [px, ty + (py - ty) * dolly - drop, tz + (pz - tz) * dolly],
+        target: [tx, ty - drop, tz],
+      };
+    }
     const k = aspect >= 1.55 ? 1 : Math.min(1.24, 1.32 / aspect);
     if (k === 1) return pose;
     const pos = new THREE.Vector3(...pose.pos);
@@ -641,7 +655,7 @@ export class Library {
     let fov = BASE_FOV;
     if (aspect < BASE_ASPECT) {
       const vHalf = Math.atan(Math.tan((BASE_FOV * Math.PI) / 360) * (BASE_ASPECT / aspect));
-      fov = Math.min(62, (vHalf * 360) / Math.PI);
+      fov = Math.min(84, (vHalf * 360) / Math.PI);
     }
     this._camera.fov = fov;
     this._camera.updateProjectionMatrix();

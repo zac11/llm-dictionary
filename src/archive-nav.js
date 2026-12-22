@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 
 const ACTIONS = [
   ['map', 'Knowledge Map', 'openMap', 'discover', 'network', 'See how every term connects'],
+  ['paths', 'Learning Paths', 'openPaths', 'discover', 'graduation-cap', 'Short guided routes through the terms'],
   ['random', 'Random Term', 'openRandomTerm', 'discover', 'shuffle', 'Pull a surprise volume'],
   ['daily', 'Term of the Day', 'openTermOfDay', 'discover', 'sun', "Today's featured entry"],
   ['recent', 'Recently Added', 'openRecentlyAdded', 'discover', 'clock', 'The newest entry on the shelf'],
