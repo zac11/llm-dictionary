@@ -2128,8 +2128,8 @@ export class UI {
     }
     if (this._results.classList.contains('open')) return this._closeResults();
     // A search summoned over the book is dismissed before Esc reaches the reader
-    if (document.body.classList.contains('search-summoned') && this._search === document.activeElement) {
-      return this._search.blur();
+    if (document.body.classList.contains('search-summoned') && this._search.closest('.topbar')?.contains(document.activeElement)) {
+      return document.activeElement.blur();
     }
     if (this.isSpreadOpen()) {
       if (this._mode === 'entry' && this._folder) {
