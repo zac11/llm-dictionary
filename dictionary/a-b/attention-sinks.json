@@ -1,0 +1,52 @@
+{
+  "term": "Attention Sinks",
+  "letter": "A",
+  "category": "Model Behavior",
+  "type": "concept",
+  "aka": [
+    "attention sink tokens"
+  ],
+  "definition": "A phenomenon in which transformer softmax attention concentrates large amounts of probability mass on a small number of tokens, often the first token, even when those tokens are semantically unimportant.",
+  "details": "Attention sinks help models maintain stable attention distributions, and StreamingLLM exploits them by retaining a few initial tokens alongside a sliding window to enable efficient streaming inference over long sequences. The phenomenon is also studied as a source of quantization difficulty and long-context degradation.",
+  "explainer": {
+    "lead": "A phenomenon in which transformer softmax attention concentrates large probability mass on a small number of tokens, often the first token, even when those tokens are semantically unimportant. It matters because it underpins stable attention distributions and enables efficient streaming inference.",
+    "tiers": {
+      "eli5": "The model keeps paying a lot of attention to a few early words, like a person who keeps glancing at the first line of a page, even though that line isn't important.",
+      "practitioner": "StreamingLLM exploits attention sinks by retaining a few initial tokens alongside a sliding window for efficient streaming inference over long sequences. Watch for the downside: attention sinks are also studied as a source of quantization difficulty and long-context degradation.",
+      "paperLevel": "In transformer softmax attention, a small number of tokens (often the first) receive a large share of probability mass despite carrying little semantic content; retaining those initial tokens together with a sliding window supports efficient streaming inference, while the same concentration is linked to quantization difficulty and long-context degradation."
+    },
+    "example": "When streaming a long document, the system keeps the first few tokens plus a fixed sliding window of recent tokens, instead of the whole history, and inference remains efficient.",
+    "usedIn": [
+      {
+        "name": "StreamingLLM",
+        "detail": "efficient streaming inference",
+        "url": ""
+      },
+      {
+        "name": "Long-context LLM serving",
+        "detail": "attention stability tuning",
+        "url": ""
+      },
+      {
+        "name": "Model quantization",
+        "detail": "source of difficulty",
+        "url": ""
+      }
+    ]
+  },
+  "citation": {
+    "title": "Efficient Streaming Language Models with Attention Sinks",
+    "authors": [
+      "Guangxuan Xiao",
+      "Yuandong Tian",
+      "Beidi Chen",
+      "Song Han",
+      "Mike Lewis"
+    ],
+    "year": 2024,
+    "venue": "ICLR 2024",
+    "url": "https://arxiv.org/abs/2309.17453"
+  },
+  "slug": "attention-sinks",
+  "addedAt": "2026-12-28"
+}
